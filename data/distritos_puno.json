@@ -1,0 +1,765 @@
+[
+  {
+    "id": 0,
+    "n": "Capazo",
+    "p": "El Collao",
+    "lat": -17.108,
+    "lon": -69.715
+  },
+  {
+    "id": 1,
+    "n": "Pisacoma",
+    "p": "Chucuito",
+    "lat": -16.942,
+    "lon": -69.433
+  },
+  {
+    "id": 2,
+    "n": "Kelluyo",
+    "p": "Chucuito",
+    "lat": -16.716,
+    "lon": -69.196
+  },
+  {
+    "id": 3,
+    "n": "Desaguadero",
+    "p": "Chucuito",
+    "lat": -16.627,
+    "lon": -69.086
+  },
+  {
+    "id": 4,
+    "n": "Santa Rosa",
+    "p": "El Collao",
+    "lat": -16.862,
+    "lon": -69.83
+  },
+  {
+    "id": 5,
+    "n": "Huacullani",
+    "p": "Chucuito",
+    "lat": -16.598,
+    "lon": -69.402
+  },
+  {
+    "id": 6,
+    "n": "Conduriri",
+    "p": "El Collao",
+    "lat": -16.547,
+    "lon": -69.646
+  },
+  {
+    "id": 7,
+    "n": "Zepita",
+    "p": "Chucuito",
+    "lat": -16.518,
+    "lon": -69.181
+  },
+  {
+    "id": 8,
+    "n": "Copani",
+    "p": "Yunguyo",
+    "lat": -16.377,
+    "lon": -69.063
+  },
+  {
+    "id": 9,
+    "n": "Cuturapi",
+    "p": "Yunguyo",
+    "lat": -16.281,
+    "lon": -69.189
+  },
+  {
+    "id": 10,
+    "n": "Pomata",
+    "p": "Chucuito",
+    "lat": -16.365,
+    "lon": -69.283
+  },
+  {
+    "id": 11,
+    "n": "Anapia",
+    "p": "Yunguyo",
+    "lat": -16.277,
+    "lon": -68.892
+  },
+  {
+    "id": 12,
+    "n": "Unicachi",
+    "p": "Yunguyo",
+    "lat": -16.223,
+    "lon": -68.97
+  },
+  {
+    "id": 13,
+    "n": "Yunguyo",
+    "p": "Yunguyo",
+    "lat": -16.274,
+    "lon": -69.109
+  },
+  {
+    "id": 14,
+    "n": "Ollaraya",
+    "p": "Yunguyo",
+    "lat": -16.229,
+    "lon": -68.993
+  },
+  {
+    "id": 15,
+    "n": "Tinicachi",
+    "p": "Yunguyo",
+    "lat": -16.198,
+    "lon": -68.978
+  },
+  {
+    "id": 16,
+    "n": "Juli",
+    "p": "Chucuito",
+    "lat": -16.336,
+    "lon": -69.537
+  },
+  {
+    "id": 17,
+    "n": "Pilcuyo",
+    "p": "El Collao",
+    "lat": -16.081,
+    "lon": -69.503
+  },
+  {
+    "id": 18,
+    "n": "San Antonio",
+    "p": "Puno",
+    "lat": -16.076,
+    "lon": -70.319
+  },
+  {
+    "id": 19,
+    "n": "Pichacani",
+    "p": "Puno",
+    "lat": -16.248,
+    "lon": -70.165
+  },
+  {
+    "id": 20,
+    "n": "Ilave",
+    "p": "El Collao",
+    "lat": -16.238,
+    "lon": -69.675
+  },
+  {
+    "id": 21,
+    "n": "Chucuito",
+    "p": "Puno",
+    "lat": -15.954,
+    "lon": -69.93
+  },
+  {
+    "id": 22,
+    "n": "Plateria",
+    "p": "Puno",
+    "lat": -15.963,
+    "lon": -69.87
+  },
+  {
+    "id": 23,
+    "n": "Puno",
+    "p": "Puno",
+    "lat": -15.893,
+    "lon": -70.049
+  },
+  {
+    "id": 24,
+    "n": "Tiquillaca",
+    "p": "Puno",
+    "lat": -15.937,
+    "lon": -70.282
+  },
+  {
+    "id": 25,
+    "n": "Mañazo",
+    "p": "Puno",
+    "lat": -15.885,
+    "lon": -70.385
+  },
+  {
+    "id": 26,
+    "n": "Vilque",
+    "p": "Puno",
+    "lat": -15.785,
+    "lon": -70.259
+  },
+  {
+    "id": 27,
+    "n": "Paucarcolla",
+    "p": "Puno",
+    "lat": -15.725,
+    "lon": -70.074
+  },
+  {
+    "id": 28,
+    "n": "Cabanillas",
+    "p": "San Román",
+    "lat": -15.835,
+    "lon": -70.65
+  },
+  {
+    "id": 29,
+    "n": "Atuncolla",
+    "p": "Puno",
+    "lat": -15.696,
+    "lon": -70.157
+  },
+  {
+    "id": 30,
+    "n": "Coata",
+    "p": "Puno",
+    "lat": -15.577,
+    "lon": -69.926
+  },
+  {
+    "id": 31,
+    "n": "Huata",
+    "p": "Puno",
+    "lat": -15.621,
+    "lon": -69.996
+  },
+  {
+    "id": 32,
+    "n": "Cabana",
+    "p": "San Román",
+    "lat": -15.651,
+    "lon": -70.28
+  },
+  {
+    "id": 33,
+    "n": "Capachica",
+    "p": "Puno",
+    "lat": -15.588,
+    "lon": -69.852
+  },
+  {
+    "id": 34,
+    "n": "Cabanilla",
+    "p": "Lampa",
+    "lat": -15.574,
+    "lon": -70.388
+  },
+  {
+    "id": 35,
+    "n": "Tilali",
+    "p": "Moho",
+    "lat": -15.495,
+    "lon": -69.347
+  },
+  {
+    "id": 36,
+    "n": "Caracoto",
+    "p": "San Román",
+    "lat": -15.549,
+    "lon": -70.062
+  },
+  {
+    "id": 37,
+    "n": "Conima",
+    "p": "Moho",
+    "lat": -15.461,
+    "lon": -69.404
+  },
+  {
+    "id": 38,
+    "n": "Pusi",
+    "p": "Huancané",
+    "lat": -15.466,
+    "lon": -69.962
+  },
+  {
+    "id": 39,
+    "n": "Santa Lucia",
+    "p": "Lampa",
+    "lat": -15.581,
+    "lon": -70.616
+  },
+  {
+    "id": 40,
+    "n": "Juliaca",
+    "p": "San Román",
+    "lat": -15.447,
+    "lon": -70.187
+  },
+  {
+    "id": 41,
+    "n": "Paratia",
+    "p": "Lampa",
+    "lat": -15.45,
+    "lon": -70.69
+  },
+  {
+    "id": 42,
+    "n": "Calapuja",
+    "p": "Lampa",
+    "lat": -15.321,
+    "lon": -70.225
+  },
+  {
+    "id": 43,
+    "n": "Taraco",
+    "p": "Huancané",
+    "lat": -15.317,
+    "lon": -69.951
+  },
+  {
+    "id": 44,
+    "n": "Moho",
+    "p": "Moho",
+    "lat": -15.344,
+    "lon": -69.488
+  },
+  {
+    "id": 45,
+    "n": "Caminaca",
+    "p": "Azángaro",
+    "lat": -15.295,
+    "lon": -70.091
+  },
+  {
+    "id": 46,
+    "n": "Palca",
+    "p": "Lampa",
+    "lat": -15.297,
+    "lon": -70.626
+  },
+  {
+    "id": 47,
+    "n": "Saman",
+    "p": "Azángaro",
+    "lat": -15.302,
+    "lon": -70.025
+  },
+  {
+    "id": 48,
+    "n": "Lampa",
+    "p": "Lampa",
+    "lat": -15.341,
+    "lon": -70.39
+  },
+  {
+    "id": 49,
+    "n": "Nicasio",
+    "p": "Lampa",
+    "lat": -15.235,
+    "lon": -70.284
+  },
+  {
+    "id": 50,
+    "n": "Huayrapata",
+    "p": "Moho",
+    "lat": -15.281,
+    "lon": -69.304
+  },
+  {
+    "id": 51,
+    "n": "Achaya",
+    "p": "Azángaro",
+    "lat": -15.236,
+    "lon": -70.171
+  },
+  {
+    "id": 52,
+    "n": "Rosaspata",
+    "p": "Huancané",
+    "lat": -15.198,
+    "lon": -69.467
+  },
+  {
+    "id": 53,
+    "n": "Vilavila",
+    "p": "Lampa",
+    "lat": -15.159,
+    "lon": -70.647
+  },
+  {
+    "id": 54,
+    "n": "Huancané",
+    "p": "Huancané",
+    "lat": -15.186,
+    "lon": -69.811
+  },
+  {
+    "id": 55,
+    "n": "Vilque Chico",
+    "p": "Huancané",
+    "lat": -15.154,
+    "lon": -69.622
+  },
+  {
+    "id": 56,
+    "n": "Chupa",
+    "p": "Azángaro",
+    "lat": -15.132,
+    "lon": -69.945
+  },
+  {
+    "id": 57,
+    "n": "Ocuviri",
+    "p": "Lampa",
+    "lat": -15.182,
+    "lon": -70.846
+  },
+  {
+    "id": 58,
+    "n": "Santiago de Pupuja",
+    "p": "Azángaro",
+    "lat": -15.077,
+    "lon": -70.246
+  },
+  {
+    "id": 59,
+    "n": "Jose Domingo Choquehuanca",
+    "p": "Azángaro",
+    "lat": -15.04,
+    "lon": -70.328
+  },
+  {
+    "id": 60,
+    "n": "Huatasani",
+    "p": "Huancané",
+    "lat": -15.028,
+    "lon": -69.812
+  },
+  {
+    "id": 61,
+    "n": "Arapa",
+    "p": "Azángaro",
+    "lat": -15.073,
+    "lon": -70.087
+  },
+  {
+    "id": 62,
+    "n": "San Juan de Salinas",
+    "p": "Azángaro",
+    "lat": -15.005,
+    "lon": -70.112
+  },
+  {
+    "id": 63,
+    "n": "Pedro Vilca Apaza",
+    "p": "San Antonio de Putina",
+    "lat": -15.016,
+    "lon": -69.909
+  },
+  {
+    "id": 64,
+    "n": "Inchupalla",
+    "p": "Huancané",
+    "lat": -15.004,
+    "lon": -69.647
+  },
+  {
+    "id": 65,
+    "n": "Pucara",
+    "p": "Lampa",
+    "lat": -15.078,
+    "lon": -70.451
+  },
+  {
+    "id": 66,
+    "n": "Llalli",
+    "p": "Melgar",
+    "lat": -14.997,
+    "lon": -70.922
+  },
+  {
+    "id": 67,
+    "n": "Tirapata",
+    "p": "Azángaro",
+    "lat": -14.91,
+    "lon": -70.387
+  },
+  {
+    "id": 68,
+    "n": "Cupi",
+    "p": "Melgar",
+    "lat": -14.923,
+    "lon": -70.932
+  },
+  {
+    "id": 69,
+    "n": "Cojata",
+    "p": "Huancané",
+    "lat": -15.026,
+    "lon": -69.445
+  },
+  {
+    "id": 70,
+    "n": "Umachiri",
+    "p": "Melgar",
+    "lat": -14.877,
+    "lon": -70.743
+  },
+  {
+    "id": 71,
+    "n": "Azángaro",
+    "p": "Azángaro",
+    "lat": -14.841,
+    "lon": -70.153
+  },
+  {
+    "id": 72,
+    "n": "Quilcapuncu",
+    "p": "San Antonio de Putina",
+    "lat": -14.86,
+    "lon": -69.629
+  },
+  {
+    "id": 73,
+    "n": "Ayaviri",
+    "p": "Melgar",
+    "lat": -14.95,
+    "lon": -70.613
+  },
+  {
+    "id": 74,
+    "n": "Orurillo",
+    "p": "Melgar",
+    "lat": -14.704,
+    "lon": -70.495
+  },
+  {
+    "id": 75,
+    "n": "Acora",
+    "p": "Puno",
+    "lat": -16.294,
+    "lon": -69.907
+  },
+  {
+    "id": 76,
+    "n": "Macari",
+    "p": "Melgar",
+    "lat": -14.697,
+    "lon": -70.948
+  },
+  {
+    "id": 77,
+    "n": "Asillo",
+    "p": "Azángaro",
+    "lat": -14.726,
+    "lon": -70.357
+  },
+  {
+    "id": 78,
+    "n": "San Jose",
+    "p": "Azángaro",
+    "lat": -14.687,
+    "lon": -70.17
+  },
+  {
+    "id": 79,
+    "n": "Ananea",
+    "p": "San Antonio de Putina",
+    "lat": -14.669,
+    "lon": -69.512
+  },
+  {
+    "id": 80,
+    "n": "Muñani",
+    "p": "Azángaro",
+    "lat": -14.683,
+    "lon": -69.963
+  },
+  {
+    "id": 81,
+    "n": "Putina",
+    "p": "San Antonio de Putina",
+    "lat": -14.727,
+    "lon": -69.799
+  },
+  {
+    "id": 82,
+    "n": "Santa Rosa",
+    "p": "Melgar",
+    "lat": -14.597,
+    "lon": -70.792
+  },
+  {
+    "id": 83,
+    "n": "Cuyocuyo",
+    "p": "Sandia",
+    "lat": -14.53,
+    "lon": -69.559
+  },
+  {
+    "id": 84,
+    "n": "San Anton",
+    "p": "Azángaro",
+    "lat": -14.512,
+    "lon": -70.242
+  },
+  {
+    "id": 85,
+    "n": "Sina",
+    "p": "San Antonio de Putina",
+    "lat": -14.501,
+    "lon": -69.215
+  },
+  {
+    "id": 86,
+    "n": "Quiaca",
+    "p": "Sandia",
+    "lat": -14.445,
+    "lon": -69.351
+  },
+  {
+    "id": 87,
+    "n": "Potoni",
+    "p": "Azángaro",
+    "lat": -14.416,
+    "lon": -70.061
+  },
+  {
+    "id": 88,
+    "n": "Yanahuaya",
+    "p": "Sandia",
+    "lat": -14.346,
+    "lon": -69.117
+  },
+  {
+    "id": 89,
+    "n": "Crucero",
+    "p": "Carabaya",
+    "lat": -14.359,
+    "lon": -69.916
+  },
+  {
+    "id": 90,
+    "n": "Antauta",
+    "p": "Melgar",
+    "lat": -14.386,
+    "lon": -70.384
+  },
+  {
+    "id": 91,
+    "n": "Patambuco",
+    "p": "Sandia",
+    "lat": -14.302,
+    "lon": -69.639
+  },
+  {
+    "id": 92,
+    "n": "Sandia",
+    "p": "Sandia",
+    "lat": -14.327,
+    "lon": -69.449
+  },
+  {
+    "id": 93,
+    "n": "San Juan del Oro",
+    "p": "Sandia",
+    "lat": -14.183,
+    "lon": -69.096
+  },
+  {
+    "id": 94,
+    "n": "Nuñoa",
+    "p": "Melgar",
+    "lat": -14.377,
+    "lon": -70.711
+  },
+  {
+    "id": 95,
+    "n": "Ajoyani",
+    "p": "Carabaya",
+    "lat": -14.19,
+    "lon": -70.218
+  },
+  {
+    "id": 96,
+    "n": "Usicayos",
+    "p": "Carabaya",
+    "lat": -14.141,
+    "lon": -69.97
+  },
+  {
+    "id": 97,
+    "n": "Phara",
+    "p": "Sandia",
+    "lat": -14.075,
+    "lon": -69.572
+  },
+  {
+    "id": 98,
+    "n": "Macusani",
+    "p": "Carabaya",
+    "lat": -14.04,
+    "lon": -70.46
+  },
+  {
+    "id": 99,
+    "n": "Alto Inambari",
+    "p": "Sandia",
+    "lat": -14.034,
+    "lon": -69.293
+  },
+  {
+    "id": 100,
+    "n": "Corani",
+    "p": "Carabaya",
+    "lat": -13.918,
+    "lon": -70.684
+  },
+  {
+    "id": 101,
+    "n": "Ituata",
+    "p": "Carabaya",
+    "lat": -13.842,
+    "lon": -70.125
+  },
+  {
+    "id": 102,
+    "n": "Ollachea",
+    "p": "Carabaya",
+    "lat": -13.741,
+    "lon": -70.546
+  },
+  {
+    "id": 103,
+    "n": "San Gaban",
+    "p": "Carabaya",
+    "lat": -13.55,
+    "lon": -70.415
+  },
+  {
+    "id": 104,
+    "n": "Limbani",
+    "p": "Sandia",
+    "lat": -13.839,
+    "lon": -69.619
+  },
+  {
+    "id": 105,
+    "n": "Coasa",
+    "p": "Carabaya",
+    "lat": -13.655,
+    "lon": -69.841
+  },
+  {
+    "id": 106,
+    "n": "Ayapata",
+    "p": "Carabaya",
+    "lat": -13.518,
+    "lon": -70.144
+  },
+  {
+    "id": 107,
+    "n": "San Pedro de Putina Punco",
+    "p": "Sandia",
+    "lat": -13.619,
+    "lon": -69.203
+  },
+  {
+    "id": 108,
+    "n": "Amantaní",
+    "p": "Puno",
+    "lat": -15.66,
+    "lon": -69.72
+  }
+]

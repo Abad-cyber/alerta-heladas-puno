@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Días gemelos · Alerta local de heladas en Puno</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <header>
+    <h1>Días gemelos</h1>
+    <p>Alerta local de heladas para Puno: buscamos en el clima real los días más parecidos al elegido y vemos cómo terminaron.</p>
+    <p id="src" class="srcb">Cargando dataset climático…</p>
+    <label class="fl">Cargar otro clima (JSON) <input type="file" id="fl" accept=".json,application/json"></label>
+  </header>
+
+  <main>
+    <section class="pan" id="pick">
+      <h2>1. ¿Dónde y qué día?</h2>
+      <div class="chips" id="chips" aria-label="Ciudades destacadas"></div>
+      <label for="sd">Distrito (también puedes tocarlo en el mapa)</label>
+      <select id="sd"></select>
+      <label for="dd">Fecha consultada</label>
+      <input type="date" id="dd">
+      <div class="chips">
+        <button type="button" id="b1">Último día con datos</button>
+        <button type="button" id="b2">Noche más fría del registro</button>
+        <button type="button" id="live-btn" class="live">⚡ Consultar hoy en tiempo real</button>
+      </div>
+      <div id="live-panel" style="display:none"></div>
+    </section>
+
+    <section class="pan" id="res">
+      <h2>2. Alerta para la noche siguiente</h2>
+      <div class="sem">
+        <div class="lamp" id="lamp"></div>
+        <div>
+          <b id="stt">Calculando…</b>
+          <span id="why"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="pan" id="mp">
+      <div class="bar">
+        <div>
+          <b id="mn">Puno</b>
+          <span id="ms"></span>
+        </div>
+        <div class="zb">
+          <button type="button" id="zi" aria-label="Acercar">+</button>
+          <button type="button" id="zo" aria-label="Alejar">−</button>
+          <button type="button" id="zr" aria-label="Ver todo" title="Ver todo">⌂</button>
+        </div>
+      </div>
+      <div class="wrap">
+        <svg id="map" role="img" aria-label="Mapa de riesgo por distrito de Puno"></svg>
+        <div id="tip"></div>
+      </div>
+      <div class="rl" id="rl">
+        <span>Riesgo en la fecha elegida:</span>
+        <i style="background:rgba(111,199,122,.38)"></i>
+        <i style="background:rgba(111,199,122,.55)"></i>
+        <i style="background:rgba(242,165,65,.55)"></i>
+        <i style="background:rgba(242,165,65,.75)"></i>
+        <i style="background:rgba(217,85,63,.8)"></i>
+        <i style="background:rgba(217,85,63,1)"></i>
+        <span>0 → 5 gemelos con helada</span>
+      </div>
+      <div class="leg">
+        <span style="--c:#9a8a76">Provincias</span>
+        <span style="--c:#3d342c">Distritos (109)</span>
+        <span style="--c:var(--tq)">Lago Titicaca</span>
+      </div>
+      <p class="note">Límites distritales oficiales y lago de Natural Earth. Amantaní (isla) se muestra como punto. Rueda o pellizca para acercar.</p>
+    </section>
+
+    <section class="pan" id="twn">
+      <h2>Los 5 días gemelos</h2>
+      <table>
+        <thead>
+          <tr><th>Fecha</th><th>Parecido</th><th>Mínima siguiente</th><th>Resultado</th></tr>
+        </thead>
+        <tbody id="tw"></tbody>
+      </table>
+    </section>
+
+    <details class="pan" id="adv">
+      <summary>Ajustar variables y pesos 8D (avanzado)</summary>
+      <div class="row"><small></small><small>Valor</small><small>Peso en la distancia</small></div>
+      <div id="ctl"></div>
+      <p><button type="button" id="rst">Volver a los valores de la fecha</button></p>
+    </details>
+
+    <details class="pan" id="ev">
+      <summary>Evidencia técnica y validación meteorológica</summary>
+      <h2>¿Acierta? Validación retrospectiva (POD / FAR / CSI / HSS)</h2>
+      <div id="vo"></div>
+      <h2 style="margin-top:16px">Esta consulta</h2>
+      <div class="met">
+        <div><b id="mb">–</b><span>distancias, fuerza bruta</span></div>
+        <div><b id="mv">–</b><span>distancias, VP-tree</span></div>
+        <div><b id="mt">–</b><span>ms por consulta</span></div>
+      </div>
+      <p class="note" id="ns"></p>
+      <h2 style="margin-top:16px">Benchmark medido en tu navegador</h2>
+      <p><button type="button" id="bb">Medir con este distrito</button></p>
+      <div id="bo"></div>
+      <p class="note">150 consultas en 8D sobre la serie del distrito. Benchmark con FAISS en Python disponible en <code>scripts/benchmark_completo.py</code>.</p>
+    </details>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

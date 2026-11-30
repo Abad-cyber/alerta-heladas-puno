@@ -1,0 +1,16 @@
+# Cachés locales y temporales
+cache_power/
+data/cache/
+data/cache_era5/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# Entornos y sistema
+.env
+.venv/
+venv/
+node_modules/
+.DS_Store
+Thumbs.db
