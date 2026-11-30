@@ -24,7 +24,7 @@ export const V = [
   { n: 'Máx. (°C)',          min: 0,   max: 30,  st: .1, w: 1 },
   { n: 'Humedad (%)',        min: 0,   max: 100, st: 1,  w: 2 },
   { n: 'Viento (m/s)',       min: 0,   max: 14,  st: .1, w: 1 },
-  { n: 'Radiación (kWh/m²)', min: 0,   max: 10,  st: .1, w: 1 },
+  { n: 'Radiación (MJ/m²)',  min: 0,   max: 35,  st: .1, w: 1 },
   { n: 'Lluvia (mm)',        min: 0,   max: 40,  st: .1, w: 0 },
   { n: 'Estación (sen)',     min: -1,  max: 1,   st: .05, w: 2, ro: true },
   { n: 'Estación (cos)',     min: -1,  max: 1,   st: .05, w: 1, ro: true }
@@ -713,7 +713,11 @@ async function init() {
   idx = ix(key(cur)).n - 1;
 
   $('sd').onchange = e => { cur = +e.target.value; load(); };
-  $('dd').onchange = e => setIdx(Math.round((Date.parse(e.target.value) - T0) / 864e5));
+  $('dd').onchange = e => {
+    const ms = Date.parse(e.target.value);
+    if (!Number.isFinite(ms)) return;
+    setIdx(Math.round((ms - T0) / 864e5));
+  };
   $('b1').onclick  = () => setIdx(ix(key(cur)).n - 1);
   $('b2').onclick  = () => {
     const { A, n } = ix(key(cur));

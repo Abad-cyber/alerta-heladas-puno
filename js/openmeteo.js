@@ -10,9 +10,9 @@ const BASE_URL = 'https://api.open-meteo.com/v1/forecast';
  * Consulta el clima de hoy (y ayer) para un punto geográfico usando Open-Meteo.
  * Convierte unidades para coincidir exactamente con el dataset histórico:
  *  - wind_speed_unit=ms  -> m/s
- *  - shortwave_radiation_sum (MJ/m²) / 3.6 -> kWh/m²
+ *  - shortwave_radiation_sum -> MJ/m² (igual que NASA POWER community=AG)
  *
- * Variables: [Tmin (°C), Tmax (°C), Humedad (%), Viento (m/s), Radiación (kWh/m²), Lluvia (mm)]
+ * Variables: [Tmin (°C), Tmax (°C), Humedad (%), Viento (m/s), Radiación (MJ/m²), Lluvia (mm)]
  *
  * @param {number} lat - Latitud decimal
  * @param {number} lon - Longitud decimal
@@ -49,17 +49,14 @@ export async function consultarClimaHoy(lat, lon) {
   const hoyIdx  = d.time.length - 1;
   const ayerIdx = Math.max(0, hoyIdx - 1);
 
-  const extract = (idx) => {
-    const sw = d.shortwave_radiation_sum[idx];
-    return [
-      d.temperature_2m_min[idx]        ?? null,
-      d.temperature_2m_max[idx]        ?? null,
-      d.relative_humidity_2m_mean[idx] ?? null,
-      d.wind_speed_10m_max[idx]        ?? null,
-      sw !== null && sw !== undefined ? +(sw / 3.6).toFixed(2) : null, // MJ/m² -> kWh/m²
-      d.precipitation_sum[idx]         ?? null
-    ];
-  };
+  const extract = (idx) => [
+    d.temperature_2m_min[idx]        ?? null,
+    d.temperature_2m_max[idx]        ?? null,
+    d.relative_humidity_2m_mean[idx] ?? null,
+    d.wind_speed_10m_max[idx]        ?? null,
+    d.shortwave_radiation_sum[idx]   ?? null, // MJ/m²
+    d.precipitation_sum[idx]         ?? null
+  ];
 
   return {
     hoy:    extract(hoyIdx),

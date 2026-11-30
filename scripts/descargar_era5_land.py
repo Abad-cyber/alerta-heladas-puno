@@ -97,7 +97,7 @@ for k, (la, lo) in enumerate(celdas):
         limpiar(d['temperature_2m_max']),
         limpiar(d['relative_humidity_2m_mean']),
         limpiar(d['wind_speed_10m_max']),
-        limpiar(d['shortwave_radiation_sum'], factor=1.0 / 3.6),  # MJ/m² -> kWh/m²
+        limpiar(d['shortwave_radiation_sum']),  # MJ/m² (coincide con NASA POWER AG)
         limpiar(d['precipitation_sum']),
     ]
     cells_out.append({'lat': la, 'lon': lo, 'nom': [refs[k]], 'v': v})
