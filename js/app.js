@@ -20,8 +20,25 @@ import { OFFLINE_BLOCK }                              from './offline_sample.js'
 
 const TOP_M_YEARS = 15;
 const MIN_ANALOGS = 10;
-const TERCIL_NAMES = ['Bajo (seco)', 'Normal', 'Alto (lluvia)'];
+const TERCIL_NAMES = ['Menos lluvia', 'Normal', 'Más lluvia'];
 const TERCIL_CLS   = ['bajo', 'normal', 'alto'];
+
+function friendlyCutName(cut) {
+  const mesMap = ['septiembre', 'octubre', 'noviembre', 'diciembre', 'enero', 'febrero', 'marzo'];
+  const mIdx = Math.floor((cut - 1) / 3);
+  const dIdx = (cut - 1) % 3;
+  const parte = dIdx === 0 ? 'Inicios de' : (dIdx === 1 ? 'Mediados de' : 'Fines de');
+  return `${parte} ${mesMap[mIdx] || 'campaña'}`;
+}
+
+function friendlyEnso(roni) {
+  if (roni == null) return 'Sin dato';
+  if (roni >= 1.5)  return 'El Niño fuerte';
+  if (roni >= 0.5)  return 'El Niño';
+  if (roni <= -1.5) return 'La Niña fuerte';
+  if (roni <= -0.5) return 'La Niña';
+  return 'Año normal';
+}
 
 const $ = id => document.getElementById(id);
 
@@ -133,8 +150,8 @@ function setupMapEvents() {
         const ci = Math.max(0, Math.min(18, curCut - 3));
         const rpss = ud.rpss_por_corte[ci];
         extra = mapMode === 'util'
-          ? ` · RPSS=${rpss >= 0 ? '+' : ''}${rpss.toFixed(2)}`
-          : (ud.corte_9_en_rango_2026 ? (ud.corte_9_util ? ' · Con señal' : ' · Sin mejora RPSS') : ' · Fuera de rango 2026');
+          ? (rpss > 0 ? ' · Sí ayuda en esta fecha' : ' · Aún sin señal clara')
+          : (ud.corte_9_en_rango_2026 ? (ud.corte_9_util ? ' · Con señal útil' : ' · Sin señal clara') : ' · Año fuera de lo común');
       }
       tip.innerHTML = `${g.n} <i>· ${g.p}${extra}</i>`;
       tip.style.display = 'block';
@@ -177,16 +194,16 @@ function paintMap() {
 
   if (mapMode === 'util') {
     $('map-leg').innerHTML = `
-      <span>Utilidad (RPSS en ${curCut}D):</span>
-      <i style="background:rgba(217,85,63,.50)"></i><span>Sin mejora (≤0)</span>
-      <i style="background:rgba(242,165,65,.50)"></i><span>Leve (&gt;0)</span>
-      <i style="background:rgba(63,208,201,.75)"></i><span>Útil (supera climatología)</span>`;
+      <span>En ${friendlyCutName(curCut).toLowerCase()}:</span>
+      <i style="background:rgba(217,85,63,.50)"></i><span>Aún sin señal clara</span>
+      <i style="background:rgba(242,165,65,.50)"></i><span>Ayuda leve</span>
+      <i style="background:rgba(63,208,201,.75)"></i><span>Sí ayuda a decidir</span>`;
   } else {
     $('map-leg').innerHTML = `
-      <span>Estado campaña 2026 (corte nov):</span>
+      <span>Campaña 2026 (hasta noviembre):</span>
       <i style="background:rgba(111,199,122,.72)"></i><span>Con señal útil</span>
-      <i style="background:rgba(242,165,65,.45)"></i><span>RPSS ≤ 0</span>
-      <i style="background:rgba(217,85,63,.70)"></i><span>Fuera de rango histórico</span>`;
+      <i style="background:rgba(242,165,65,.45)"></i><span>Sin señal clara aún</span>
+      <i style="background:rgba(217,85,63,.70)"></i><span>Año fuera de lo común</span>`;
   }
 }
 
@@ -277,7 +294,8 @@ function evaluateDistrict() {
 
   $('sc').max = maxAllowedCut;
   $('sc').value = curCut;
-  $('cut-lbl').textContent = `${curCut} décadas (hasta ${dekLabel(curCut - 1)} · ${curCut}D)`;
+  const fechaTxt = friendlyCutName(curCut);
+  $('cut-lbl').textContent = `${fechaTxt} (${curCut * 10} días desde septiembre)`;
 
   const ci = curCut - 3;
   const exclIdx = is2026 ? -1 : block.years.indexOf(curYear);
@@ -327,49 +345,50 @@ function evaluateDistrict() {
   const r3Pass = d5Mean <= d5Thr;
   const allPass = r1Pass && r2Pass && r3Pass;
 
-  // Render Panel de Confianza
+  // Render Panel de Confianza en lenguaje amigable
   const box = $('conf-box');
   box.className = 'conf-box ' + (allPass ? 'ok' : 'nosig');
   const pill = $('conf-pill');
 
+  const campTxt = is2026 ? '2026 (actual)' : `${curYear}–${String(curYear + 1).slice(-2)}`;
   if (allPass) {
-    $('conf-head').textContent = `Señal histórica útil en ${block.n} (${curCut}D)`;
+    $('conf-head').textContent = `Sí hay años parecidos en ${block.n}`;
     pill.className = 'pill ok';
-    pill.textContent = `RPSS ${rpssVal >= 0 ? '+' : ''}${rpssVal.toFixed(3)}`;
-    $('conf-why').textContent = `Campaña ${is2026 ? '2026 (en curso · prelim)' : `${curYear}-${String(curYear + 1).slice(-2)}`}: cumple las 3 reglas. Se muestran ${analogs.length} campañas gemelas independientes frente a la tasa base local.`;
+    pill.textContent = 'Evidencia útil';
+    $('conf-why').textContent = `Para la campaña ${campTxt} hasta ${fechaTxt.toLowerCase()}, encontramos ${analogs.length} años pasados comparables que sí ayudan a orientar expectativas frente a un año normal.`;
     $('prob-wrap').style.display = 'block';
   } else {
-    $('conf-head').textContent = `Sin señal útil · ${block.n} (${curCut}D)`;
+    $('conf-head').textContent = `Sin señal clara en ${block.n}`;
     pill.className = 'pill no';
-    pill.textContent = 'Bloqueado por control';
+    pill.textContent = 'Sin señal útil';
     const motivos = [];
-    if (!r1Pass) motivos.push(`los análogos no superaron a la climatología en este corte (RPSS=${rpssVal.toFixed(3)})`);
-    if (!r2Pass) motivos.push(`hay menos de ${MIN_ANALOGS} análogos independientes`);
-    if (!r3Pass) motivos.push(`esta campaña queda fuera del rango histórico visto desde 1981 (dist. top-5 = ${d5Mean.toFixed(2)} > umbral P90 = ${d5Thr.toFixed(2)})`);
-    $('conf-why').textContent = `El sistema prefiere no aparentar seguridad porque ${motivos.join(' y ')}.`;
+    if (!r1Pass) motivos.push(`en años anteriores las lluvias hasta ${fechaTxt.toLowerCase()} todavía no anticiparon bien los meses siguientes en esta zona`);
+    if (!r2Pass) motivos.push('hay muy pocos años pasados comparables');
+    if (!r3Pass) motivos.push('esta campaña es demasiado distinta a todo lo visto desde 1981');
+    $('conf-why').textContent = `Por honestidad no mostramos una tendencia porque ${motivos.join(' y ')}. Puedes mover la fecha de corte o tocar un distrito verde/turquesa en el mapa.`;
     $('prob-wrap').style.display = 'none';
   }
 
   $('rules').innerHTML = `
     <div class="rule ${r1Pass ? 'pass' : 'fail'}">
-      <b>1. Supera climatología</b>
-      <span>${r1Pass ? '✅' : '❌'} RPSS = ${rpssVal >= 0 ? '+' : ''}${rpssVal.toFixed(3)}</span>
+      <b>1. ¿Sirvió en el pasado?</b>
+      <span>${r1Pass ? '✅ Sí ayuda en esta fecha' : '⚠️ Muy pronto o ruidoso aquí'}</span>
     </div>
     <div class="rule ${r2Pass ? 'pass' : 'fail'}">
-      <b>2. Suficientes análogos</b>
-      <span>${r2Pass ? '✅' : '❌'} ${analogs.length} años (mín. ${MIN_ANALOGS})</span>
+      <b>2. ¿Hay años comparables?</b>
+      <span>${r2Pass ? '✅' : '⚠️'} ${analogs.length} años encontrados</span>
     </div>
     <div class="rule ${r3Pass ? 'pass' : 'fail'}">
-      <b>3. Dentro del rango</b>
-      <span>${r3Pass ? '✅' : '❌'} d₅=${d5Mean.toFixed(2)} (P90=${d5Thr.toFixed(2)})</span>
+      <b>3. ¿Está dentro de lo visto?</b>
+      <span>${r3Pass ? '✅ Dentro de lo habitual (1981–2025)' : '⚠️ Fuera de lo común'}</span>
     </div>`;
 
-  // Probabilidades vs tasa base + racha seca esperada
+  // Probabilidades vs tasa base + racha seca esperada en días
   const baseRate = block.base_rate[ci];
   renderProbBars($('prob-bars'), probs, baseRate);
   const avgDry = analogs.reduce((s, a, i) => s + a.dry * (weights[i] / wSum), 0);
   const maxDry = Math.max(...analogs.slice(0, 5).map(a => a.dry));
-  $('dry-summary').textContent = `Racha seca en las 6 décadas siguientes (en campañas gemelas): promedio ponderado ${avgDry.toFixed(1)} décadas · máximo en Top 5: ${maxDry} décadas seguidas.`;
+  $('dry-summary').textContent = `Pausas secas en los siguientes 2 meses: promedio ~${Math.round(avgDry * 10)} días seguidos (hasta ${maxDry * 10} días en los casos más parecidos).`;
 
   // Gráfico de barras por década
   const queryRain = is2026 ? block.rain_2026 : block.rain_rep[exclIdx];
@@ -385,30 +404,32 @@ function evaluateDistrict() {
     queryLabel: is2026 ? '2026' : `${curYear}`
   });
 
-  // Tabla de campañas gemelas
+  // Tabla de campañas gemelas en lenguaje claro
   $('tw').innerHTML = analogs.slice(0, 8).map(a => {
     const sim = Math.round(100 * Math.exp(-a.d / (Math.sqrt(curCut) * 1.4)));
     const roni = block.roni_son[a.yrIdx];
-    const roniTxt = roni == null ? '–' : `${roni >= 0 ? '+' : ''}${roni.toFixed(2)}`;
     return `<tr>
       <td><b>${a.year}–${String(a.year + 1).slice(-2)}</b></td>
-      <td>${roniTxt}</td>
-      <td>${sim}% <small style="color:var(--mut)">(d=${a.d.toFixed(2)})</small></td>
+      <td>${friendlyEnso(roni)}</td>
+      <td><b>${sim}%</b></td>
       <td><span class="tag ${TERCIL_CLS[a.tercil]}">${TERCIL_NAMES[a.tercil]}</span></td>
-      <td>${a.dry} déc.</td>
+      <td>~${a.dry * 10} días</td>
     </tr>`;
   }).join('');
 
-  $('base-note').textContent = `Tasa base normal de ${block.n} en ${curCut}D: Bajo ${Math.round(baseRate[0]*100)}% · Normal ${Math.round(baseRate[1]*100)}% · Alto ${Math.round(baseRate[2]*100)}%.`;
+  $('base-note').textContent = `En un año cualquiera en ${block.n}, lo habitual para los próximos 2 meses es: ${Math.round(baseRate[0]*100)}% menos lluvia · ${Math.round(baseRate[1]*100)}% normal · ${Math.round(baseRate[2]*100)}% más lluvia.`;
 
-  // Pestaña técnica
+  // Pestaña técnica (aquí sí van todos los datos científicos exactos)
+  $('tech-rules-detail').innerHTML =
+    `<b>Métricas de control:</b> corte = <code>${curCut}D</code> | <code>RPSS = ${rpssVal >= 0 ? '+' : ''}${rpssVal.toFixed(3)}</code> | ` +
+    `<code>d₅ = ${d5Mean.toFixed(2)}</code> (umbral P90 = <code>${d5Thr.toFixed(2)}</code>) | ` +
+    `RONI (SON 2026) = <code>+${block.roni_2026}</code>.`;
   $('mb').textContent = idxObj.X.length.toLocaleString('es');
   $('mv').textContent = cnt.toLocaleString('es');
   $('mt').textContent = ms.toFixed(2);
   $('tech-info').textContent =
-    `Bloque de ${block.n} (${block.n_celdas_distrito} celdas en el distrito, ${block.n_vecinos_esp} vecinas <=25 km). ` +
-    `Dimensión actual: ${curCut}D. El VP-Tree evitó ${Math.round(100 * (1 - cnt / Math.max(1, idxObj.X.length)))}% de distancias exactas. ` +
-    `RONI (SON 2026) = ${block.roni_2026}.`;
+    `Bloque int8 de ${block.n} (${block.n_celdas_distrito} celdas en el distrito, ${block.n_vecinos_esp} vecinas <=25 km). ` +
+    `El VP-Tree evitó ${Math.round(100 * (1 - cnt / Math.max(1, idxObj.X.length)))}% de comparaciones exactas.`;
 
   // Chips activos
   document.querySelectorAll('#cases button').forEach(b => b.classList.toggle('on', +b.dataset.yr === curYear));
@@ -417,10 +438,10 @@ function evaluateDistrict() {
   const srcBadge = $('src');
   if (offlineMode) {
     srcBadge.className = 'srcb off';
-    srcBadge.textContent = `Modo sin conexión (respaldo local · ${block.n})`;
+    srcBadge.textContent = `Modo sin conexión (${block.n})`;
   } else {
     srcBadge.className = 'srcb';
-    srcBadge.textContent = `CHIRPS v3 (1981–nov 2026) · ${block.n} · bloque int8 cargado`;
+    srcBadge.textContent = `Historial real 1981–nov 2026 · ${block.n}`;
   }
 }
 

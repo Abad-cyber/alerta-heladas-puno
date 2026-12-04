@@ -221,8 +221,8 @@ button.sec:hover, button.sec.on { background: var(--tq); color: var(--bg) }
   border: 1px solid var(--line);
   background: var(--pan2);
 }
-.conf-box.ok  { border-color: rgba(63,208,201,.45) }
-.conf-box.nosig { border-color: rgba(217,85,63,.55); background: rgba(217,85,63,.08) }
+.conf-box.ok    { border-color: rgba(63,208,201,.45) }
+.conf-box.nosig { border-color: rgba(242,165,65,.45); background: rgba(242,165,65,.06) }
 
 .conf-title {
   display: flex;
@@ -234,12 +234,12 @@ button.sec:hover, button.sec.on { background: var(--tq); color: var(--bg) }
 .conf-title b { font: 900 20px 'Fraunces', serif }
 .pill {
   font-size: 12px;
-  padding: 2px 8px;
+  padding: 3px 10px;
   border-radius: 99px;
   border: 1px solid;
 }
 .pill.ok { border-color: var(--grn); color: var(--grn) }
-.pill.no { border-color: var(--ter); color: #f6b5a7 }
+.pill.no { border-color: var(--amb); color: var(--amb) }
 
 .rules {
   display: grid;

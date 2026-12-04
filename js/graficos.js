@@ -54,7 +54,7 @@ export function renderDecadalChart(svgEl, { queryRain, meanRain, twinsRain, cutL
   const xCut = pad.l + cutLen * xStep;
   s += `<rect x="${xCut}" y="${pad.t}" width="${W - pad.r - xCut}" height="${ph}" fill="rgba(63,208,201,0.05)"/>`;
   s += `<line x1="${xCut}" x2="${xCut}" y1="${pad.t}" y2="${pad.t + ph}" stroke="#3FD0C9" stroke-width="1.4" stroke-dasharray="4 3"/>`;
-  s += `<text x="${Math.min(xCut + 4, W - 95)}" y="${pad.t + 12}" fill="#3FD0C9" font-size="10">← corte (${cutLen}D) | desenlace →</text>`;
+  s += `<text x="${Math.min(xCut + 4, W - 125)}" y="${pad.t + 12}" fill="#3FD0C9" font-size="10">← visto | qué pasó después →</text>`;
 
   // Barras de la campaña consultada
   for (let i = 0; i < queryRain.length; i++) {
@@ -95,9 +95,9 @@ export function renderDecadalChart(svgEl, { queryRain, meanRain, twinsRain, cutL
  */
 export function renderProbBars(container, probs, baseRates) {
   const labels = [
-    { key: 'bajo',   name: 'Bajo (seco)',   idx: 0 },
-    { key: 'normal', name: 'Normal',        idx: 1 },
-    { key: 'alto',   name: 'Alto (lluvia)', idx: 2 }
+    { key: 'bajo',   name: 'Menos lluvia', idx: 0 },
+    { key: 'normal', name: 'Normal',       idx: 1 },
+    { key: 'alto',   name: 'Más lluvia',   idx: 2 }
   ];
   container.innerHTML = labels.map(l => {
     const p = Math.round(probs[l.idx] * 100);
@@ -105,11 +105,11 @@ export function renderProbBars(container, probs, baseRates) {
     return `
       <div class="dist-row">
         <span>${l.name}</span>
-        <div class="track" title="Gemelos: ${p}% · Tasa base normal: ${b}%">
+        <div class="track" title="En años parecidos: ${p}% · Lo habitual en esta época: ${b}%">
           <div class="fill ${l.key}" style="width:${p}%"></div>
           <div class="base-mark" style="left:${b}%"></div>
         </div>
-        <span><b>${p}%</b> <small style="color:var(--mut)">(base ${b}%)</small></span>
+        <span><b>${p}%</b> <small style="color:var(--mut)">(habitual ${b}%)</small></span>
       </div>`;
   }).join('');
 }
