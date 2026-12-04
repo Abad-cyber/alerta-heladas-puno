@@ -49,7 +49,52 @@ let curDist     = 0;         // id de distrito actual
 let curYear     = 2026;      // año de campaña consultado (1981..2025 o 2026)
 let curCut      = 9;         // dimensión/corte actual (3..21; en 2026 máx 9)
 let mapMode     = 'util';    // 'util' | '2026'
+let baseMode    = 'osm';     // 'osm' | 'sat' | 'svg'
 let offlineMode = false;
+let lMap        = null;
+let lLayers     = [];
+let lTiles      = {};
+
+function cropStageGuide(cut) {
+  if (cut <= 6) {
+    return {
+      etapa: 'Preparación del suelo e inicio de siembra (Sep–Oct)',
+      foco: 'Verifica si las barras amarillas ya alcanzan el promedio normal (línea blanca) antes de sembrar temprano.',
+      items: [
+        'Si la tendencia de los próximos 2 meses marca <b>Menos lluvia</b>, conviene esperar humedad segura o priorizar parcelas con mejor retención.',
+        'Revisa cuántos días seguidos duraron las <b>pausas secas</b> en los años parecidos.'
+      ]
+    };
+  }
+  if (cut <= 12) {
+    return {
+      etapa: 'Siembra tardía, emergencia y brotación (Nov–Dic)',
+      foco: 'Etapa clave de nacimiento del cultivo: una pausa seca larga aquí frena el crecimiento inicial.',
+      items: [
+        'Mira la <b>pausa seca máxima</b> en los años parecidos: si supera 20–30 días, planifica riego de apoyo o cultivos tolerantes.',
+        'Si el panel dice <b>Sin señal clara</b>, usa las barras del gráfico para ver si llovió cerca del promedio normal.'
+      ]
+    };
+  }
+  if (cut <= 18) {
+    return {
+      etapa: 'Floración, tuberización y llenado de grano (Ene–Feb)',
+      foco: 'Momento más sensible del ciclo agrícola en Puno; el déficit aquí afecta directamente el rendimiento.',
+      items: [
+        'Compara el porcentaje de <b>Menos lluvia</b> frente a lo habitual en esta época.',
+        'Si marca <b>Más lluvia</b>, vigila drenaje en zonas planas para evitar anegamiento.'
+      ]
+    };
+  }
+  return {
+    etapa: 'Maduración y preparación de cosecha (Marzo)',
+    foco: 'Define si conviene cosechar temprano o cuidar el secado del grano/tubérculo.',
+    items: [
+      'Si predominan años con <b>Más lluvia</b> hacia abril–mayo, anticipa el drenaje y secado.',
+      'Usa los años gemelos conocidos (ej. 1982–83 o 2015–16) como referencia práctica de campo.'
+    ]
+  };
+}
 
 const BLOCK_CACHE = {};      // caché en memoria de bloques int8 descargados
 const INDEX_CACHE = {};      // caché VP-Tree por (distId|cut|year)
@@ -65,12 +110,109 @@ function rng(s) {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   2. MAPA SVG (109 DISTRITOS + MODO UTILIDAD / 2026)
+   2. MAPA REAL (LEAFLET OPENSTREETMAP / SATÉLITE) + RESPALDO SVG
    ═══════════════════════════════════════════════════════════════ */
 
 const svg = $('map');
 let vb = { x: 0, y: 0, w: G.W, h: G.H };
 const pj = (lon, lat) => [(lon - G.lon0) * G.K * G.S + G.M, (G.lat1 - lat) * G.S + G.M];
+const invLatLng = (x, y) => [G.lat1 - (y - G.M) / G.S, G.lon0 + (x - G.M) / (G.K * G.S)];
+
+function svgPathToRings(dStr) {
+  if (!dStr) return [];
+  return dStr.split('M').filter(p => p.trim()).map(part =>
+    part.replace(/Z$/i, '').split('L').map(pt => {
+      const [x, y] = pt.split(',').map(Number);
+      return invLatLng(x, y);
+    })
+  );
+}
+
+function getDistrictColor(id) {
+  if (!UTIL_DATA || !UTIL_DATA.distritos[id]) return { fill: '#2a221c', op: 0.45 };
+  const ud = UTIL_DATA.distritos[id];
+  const ci = Math.max(0, Math.min(18, curCut - 3));
+  if (mapMode === 'util') {
+    const r = ud.rpss_por_corte[ci];
+    if (r <= 0)        return { fill: '#D9553F', op: 0.44 };
+    if (r < 0.05)      return { fill: '#F2A541', op: 0.46 };
+    if (r < 0.12)      return { fill: '#3FD0C9', op: 0.48 };
+    return { fill: '#3FD0C9', op: 0.68 };
+  }
+  if (!ud.corte_9_en_rango_2026) return { fill: '#D9553F', op: 0.56 };
+  if (!ud.corte_9_util)          return { fill: '#F2A541', op: 0.42 };
+  return { fill: '#6fc77a', op: 0.58 };
+}
+
+function districtTooltipText(id) {
+  const g = G.dist[id];
+  let extra = '';
+  if (UTIL_DATA && UTIL_DATA.distritos[id]) {
+    const ud = UTIL_DATA.distritos[id];
+    const ci = Math.max(0, Math.min(18, curCut - 3));
+    const rpss = ud.rpss_por_corte[ci];
+    extra = mapMode === 'util'
+      ? (rpss > 0 ? ' · Sí ayuda en esta fecha' : ' · Aún sin señal clara')
+      : (ud.corte_9_en_rango_2026 ? (ud.corte_9_util ? ' · Con señal útil' : ' · Sin señal clara') : ' · Año fuera de lo común');
+  }
+  return `<b>${g.n}</b> · ${g.p}${extra}`;
+}
+
+function buildLeafletMap() {
+  if (typeof L === 'undefined') {
+    baseMode = 'svg';
+    return false;
+  }
+  lMap = L.map('lmap', { zoomControl: true, attributionControl: true }).fitBounds([[-17.35, -71.35], [-13.05, -68.85]]);
+
+  lTiles.osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18,
+    attribution: '© OpenStreetMap'
+  });
+  lTiles.sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 18,
+    attribution: '© Esri World Imagery'
+  });
+  lTiles.osm.addTo(lMap);
+
+  lLayers = G.dist.map((d, id) => {
+    const rings = svgPathToRings(d.d);
+    const layer = rings.length
+      ? L.polygon(rings, { color: '#3d342c', weight: 1, fillColor: '#2a221c', fillOpacity: 0.45 })
+      : L.circleMarker([d.lat, d.lon], { radius: 6, color: '#3d342c', weight: 1.5, fillColor: '#2a221c', fillOpacity: 0.65 });
+    layer.bindTooltip(() => districtTooltipText(id), { sticky: true });
+    layer.on('click', () => selectDistrict(id));
+    layer.addTo(lMap);
+    return layer;
+  });
+  return true;
+}
+
+function setBasemap(mode) {
+  if (mode !== 'svg' && !lMap && !buildLeafletMap()) mode = 'svg';
+  baseMode = mode;
+
+  $('base-osm').classList.toggle('on', mode === 'osm');
+  $('base-sat').classList.toggle('on', mode === 'sat');
+  $('base-svg').classList.toggle('on', mode === 'svg');
+
+  if (mode === 'svg') {
+    $('lmap').style.display = 'none';
+    $('map').style.display  = 'block';
+    $('svg-zb').style.display = 'flex';
+    view();
+  } else {
+    $('lmap').style.display = 'block';
+    $('map').style.display  = 'none';
+    $('svg-zb').style.display = 'none';
+    if (lMap) {
+      if (lMap.hasLayer(lTiles.osm)) lMap.removeLayer(lTiles.osm);
+      if (lMap.hasLayer(lTiles.sat)) lMap.removeLayer(lTiles.sat);
+      lTiles[mode].addTo(lMap);
+      lMap.invalidateSize();
+    }
+  }
+}
 
 function buildMap() {
   let h = `<g>${G.nb.map(n => `<path class="nb" d="${n.d}"/>`).join('')}</g>`;
@@ -170,25 +312,18 @@ function setupMapEvents() {
 }
 
 function paintMap() {
-  const ci = Math.max(0, Math.min(18, curCut - 3));
   G.dist.forEach((_, j) => {
+    const col = getDistrictColor(j);
     const el = svg.querySelector(`.d[data-i="${j}"]`);
-    if (!el) return;
-    if (!UTIL_DATA || !UTIL_DATA.distritos[j]) {
-      el.style.fill = '#2a221c';
-      return;
-    }
-    const ud = UTIL_DATA.distritos[j];
-    if (mapMode === 'util') {
-      const r = ud.rpss_por_corte[ci];
-      if (r <= 0)        el.style.fill = 'rgba(217,85,63,.50)';
-      else if (r < 0.05) el.style.fill = 'rgba(242,165,65,.50)';
-      else if (r < 0.12) el.style.fill = 'rgba(63,208,201,.55)';
-      else               el.style.fill = 'rgba(63,208,201,.88)';
-    } else {
-      if (!ud.corte_9_en_rango_2026) el.style.fill = 'rgba(217,85,63,.70)';
-      else if (!ud.corte_9_util)     el.style.fill = 'rgba(242,165,65,.45)';
-      else                           el.style.fill = 'rgba(111,199,122,.72)';
+    if (el) { el.style.fill = col.fill; el.style.fillOpacity = col.op; }
+    if (lLayers[j]) {
+      const isSel = j === curDist;
+      lLayers[j].setStyle({
+        fillColor: col.fill,
+        fillOpacity: col.op,
+        color: isSel ? '#F2A541' : (baseMode === 'sat' ? '#d8cbb9' : '#2f2822'),
+        weight: isSel ? 2.6 : 1
+      });
     }
   });
 
@@ -218,6 +353,7 @@ function markDistrict(id) {
   t.setAttribute('x', d.x + 10);
   t.setAttribute('y', d.y - 10);
   t.textContent = d.n;
+  if (lLayers[id]) lLayers[id].bringToFront();
   $('mn').textContent = d.n;
   $('ms').textContent = `Provincia de ${d.p} · ${Math.abs(d.lat).toFixed(3)}° S, ${Math.abs(d.lon).toFixed(3)}° O`;
   $('sd').value = id;
@@ -390,6 +526,14 @@ function evaluateDistrict() {
   const maxDry = Math.max(...analogs.slice(0, 5).map(a => a.dry));
   $('dry-summary').textContent = `Pausas secas en los siguientes 2 meses: promedio ~${Math.round(avgDry * 10)} días seguidos (hasta ${maxDry * 10} días en los casos más parecidos).`;
 
+  // Guía práctica según etapa del cultivo
+  const ag = cropStageGuide(curCut);
+  $('agro-guide').innerHTML = `
+    <div><b>🌱 Referencia agrícola — ${ag.etapa}</b></div>
+    <div style="margin-top:4px;color:var(--mut)">${ag.foco}</div>
+    <ul>${ag.items.map(it => `<li>${it}</li>`).join('')}</ul>
+  `;
+
   // Gráfico de barras por década
   const queryRain = is2026 ? block.rain_2026 : block.rain_rep[exclIdx];
   const twinsRain = analogs.slice(0, 3).map(a => ({
@@ -532,7 +676,7 @@ async function selectDistrict(id) {
 async function init() {
   buildMap();
   setupMapEvents();
-  view();
+  setBasemap('osm');
 
   // Poblar selector de distritos
   const pv = {};
@@ -592,6 +736,9 @@ async function init() {
     $('mode-util').classList.remove('on');
     paintMap();
   };
+  $('base-osm').onclick = () => setBasemap('osm');
+  $('base-sat').onclick = () => setBasemap('sat');
+  $('base-svg').onclick = () => setBasemap('svg');
 
   $('btn-bench').onclick = () => {
     $('bo').textContent = 'Midiendo VP-Tree vs HNSW en tu navegador…';

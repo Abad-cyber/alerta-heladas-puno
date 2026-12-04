@@ -5,7 +5,9 @@
   <title>Campañas Gemelas Puno · Apoyo para decisiones en el campo</title>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="css/estilo.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
 <body>
   <header>
@@ -57,6 +59,7 @@
           <div id="prob-bars" class="dist-grid"></div>
           <p id="dry-summary" class="note"></p>
         </div>
+        <div id="agro-guide" class="agro-box"></div>
       </div>
     </section>
 
@@ -66,20 +69,26 @@
           <b id="mn">Puno</b>
           <span id="ms"></span>
         </div>
-        <div class="zb">
+        <div class="zb" id="svg-zb">
           <button type="button" id="zi" aria-label="Acercar">+</button>
           <button type="button" id="zo" aria-label="Alejar">−</button>
           <button type="button" id="zr" aria-label="Ver todo" title="Ver todo">⌂</button>
         </div>
       </div>
 
-      <div class="chips" style="margin:0 0 8px">
+      <div class="chips" style="margin:0 0 6px">
         <button type="button" id="mode-util" class="sec on">Dónde sí ayuda este método</button>
         <button type="button" id="mode-2026" class="sec">Cómo está 2026 hoy</button>
       </div>
+      <div class="chips" style="margin:0 0 8px">
+        <button type="button" id="base-osm" class="on">🗺️ Mapa real</button>
+        <button type="button" id="base-sat">🛰️ Satélite</button>
+        <button type="button" id="base-svg">📐 Simple (offline)</button>
+      </div>
 
       <div class="wrap">
-        <svg id="map" role="img" aria-label="Mapa de los 109 distritos de Puno"></svg>
+        <div id="lmap"></div>
+        <svg id="map" role="img" aria-label="Mapa de los 109 distritos de Puno" style="display:none"></svg>
         <div id="tip"></div>
       </div>
 
