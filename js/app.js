@@ -160,32 +160,45 @@ function districtTooltipText(id) {
 
 function buildLeafletMap() {
   if (typeof L === 'undefined') {
-    baseMode = 'svg';
     return false;
   }
-  lMap = L.map('lmap', { zoomControl: true, attributionControl: true }).fitBounds([[-17.35, -71.35], [-13.05, -68.85]]);
+  try {
+    // Mostrar contenedor ANTES de instanciar L.map para que Leaflet mida el tamaño real
+    $('lmap').style.display = 'block';
+    $('map').style.display  = 'none';
 
-  lTiles.osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 18,
-    attribution: '© OpenStreetMap'
-  });
-  lTiles.sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-    maxZoom: 18,
-    attribution: '© Esri World Imagery'
-  });
-  lTiles.osm.addTo(lMap);
+    lMap = L.map('lmap', { zoomControl: true, attributionControl: true }).fitBounds([[-17.35, -71.35], [-13.05, -68.85]]);
 
-  lLayers = G.dist.map((d, id) => {
-    const rings = svgPathToRings(d.d);
-    const layer = rings.length
-      ? L.polygon(rings, { color: '#3d342c', weight: 1, fillColor: '#2a221c', fillOpacity: 0.45 })
-      : L.circleMarker([d.lat, d.lon], { radius: 6, color: '#3d342c', weight: 1.5, fillColor: '#2a221c', fillOpacity: 0.65 });
-    layer.bindTooltip(() => districtTooltipText(id), { sticky: true });
-    layer.on('click', () => selectDistrict(id));
-    layer.addTo(lMap);
-    return layer;
-  });
-  return true;
+    lTiles.osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '© OpenStreetMap'
+    });
+    lTiles.sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 18,
+      attribution: '© Esri World Imagery'
+    });
+    lTiles.osm.addTo(lMap);
+
+    lLayers = G.dist.map((d, id) => {
+      const rings = svgPathToRings(d.d);
+      const layer = rings.length
+        ? L.polygon(rings, { color: '#3d342c', weight: 1, fillColor: '#2a221c', fillOpacity: 0.45 })
+        : L.circleMarker([d.lat, d.lon], { radius: 6, color: '#3d342c', weight: 1.5, fillColor: '#2a221c', fillOpacity: 0.65 });
+      layer.bindTooltip(() => districtTooltipText(id), { sticky: true });
+      layer.on('click', () => selectDistrict(id));
+      layer.addTo(lMap);
+      return layer;
+    });
+    setTimeout(() => { if (lMap) lMap.invalidateSize(); }, 150);
+    return true;
+  } catch (err) {
+    console.warn('Leaflet fallback a SVG:', err);
+    $('lmap').style.display = 'none';
+    $('map').style.display  = 'block';
+    lMap = null;
+    lLayers = [];
+    return false;
+  }
 }
 
 function setBasemap(mode) {
