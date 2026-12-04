@@ -40,6 +40,28 @@ function friendlyEnso(roni) {
   return 'Año normal';
 }
 
+function renderTodayBanner(latestDekCount = 9) {
+  const now = new Date();
+  const fechaHoy = now.toLocaleDateString('es-PE', { day: 'numeric', month: 'long', year: 'numeric' });
+  const m = now.getMonth() + 1; // 1..12
+  let epoca = '';
+  if (m >= 9 && m <= 11) {
+    epoca = 'Inicio de lluvias y siembra (sep–nov)';
+  } else if (m === 12 || m <= 2) {
+    epoca = 'Temporada principal de lluvias · crecimiento y floración (dic–feb)';
+  } else if (m >= 3 && m <= 5) {
+    epoca = 'Cierre de lluvias y cosecha (mar–may)';
+  } else {
+    epoca = 'Época seca y heladas (jun–ago · entre campañas)';
+  }
+  const el = $('today-banner');
+  if (el) {
+    el.innerHTML =
+      `📅 <b>Hoy: ${fechaHoy}</b> · Época actual en Puno: <b>${epoca}</b>.<br>` +
+      `<small style="color:var(--mut)">Último tramo completo disponible en la campaña 2026–27: <b>${friendlyCutName(latestDekCount)}</b> (${latestDekCount * 10} días desde el 1 de septiembre).</small>`;
+  }
+}
+
 const $ = id => document.getElementById(id);
 
 let UTIL_DATA   = null;      // data/utilidad_puno.json
@@ -687,6 +709,7 @@ async function selectDistrict(id) {
 }
 
 async function init() {
+  renderTodayBanner(OFFLINE_BLOCK.rain_2026 ? OFFLINE_BLOCK.rain_2026.length : 9);
   buildMap();
   setupMapEvents();
   setBasemap('osm');
@@ -734,7 +757,15 @@ async function init() {
   $('sy').onchange = e => { curYear = +e.target.value; evaluateDistrict(); };
   $('sc').oninput  = e => { curCut = +e.target.value; paintMap(); evaluateDistrict(); };
   document.querySelectorAll('#cases button').forEach(btn => {
-    btn.onclick = () => { curYear = +btn.dataset.yr; evaluateDistrict(); };
+    btn.onclick = () => {
+      curYear = +btn.dataset.yr;
+      if (curYear === 2026) {
+        const blk = BLOCK_CACHE[curDist] || OFFLINE_BLOCK;
+        curCut = blk.rain_2026 ? blk.rain_2026.length : 9;
+        paintMap();
+      }
+      evaluateDistrict();
+    };
   });
 
   $('mode-util').onclick = () => {
