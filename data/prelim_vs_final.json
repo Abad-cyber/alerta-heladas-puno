@@ -1,0 +1,46 @@
+{
+  "comparacion_puno_2026": [
+    {
+      "dek": "2026.07.1",
+      "mae_mm": 0.37,
+      "bias_mm": 0.09,
+      "corr": 0.976,
+      "mean_final_mm": 2.04
+    },
+    {
+      "dek": "2026.08.1",
+      "mae_mm": 3.42,
+      "bias_mm": -2.85,
+      "corr": 0.956,
+      "mean_final_mm": 17.93
+    },
+    {
+      "dek": "2026.09.1",
+      "mae_mm": 3.03,
+      "bias_mm": -1.52,
+      "corr": 0.937,
+      "mean_final_mm": 12.12
+    },
+    {
+      "dek": "2026.10.1",
+      "mae_mm": 1.17,
+      "bias_mm": 0.17,
+      "corr": 0.985,
+      "mean_final_mm": 6.57
+    },
+    {
+      "dek": "2026.10.2",
+      "mae_mm": 4.54,
+      "bias_mm": -3.76,
+      "corr": 0.986,
+      "mean_final_mm": 11.36
+    },
+    {
+      "dek": "2026.10.3",
+      "mae_mm": 26.4,
+      "bias_mm": 22.18,
+      "corr": 0.97,
+      "mean_final_mm": 56.75
+    }
+  ]
+}

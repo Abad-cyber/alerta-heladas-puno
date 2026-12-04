@@ -2,42 +2,60 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <title>Días gemelos · Alerta local de heladas en Puno</title>
+  <title>Campañas Gemelas Puno · Apoyo a la toma de decisiones agrícolas</title>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/estilo.css">
 </head>
 <body>
   <header>
-    <h1>Días gemelos</h1>
-    <p>Alerta local de heladas para Puno: buscamos en el clima real los días más parecidos al elegido y vemos cómo terminaron.</p>
-    <p id="src" class="srcb">Cargando dataset climático…</p>
-    <label class="fl">Cargar otro clima (JSON) <input type="file" id="fl" accept=".json,application/json"></label>
+    <h1>Campañas Gemelas Puno</h1>
+    <p>Buscador local de campañas agrícolas análogas (~5 km): compara la lluvia acumulada por décadas desde septiembre con todas las campañas desde 1981 y te dice con honestidad cuándo esa evidencia sirve y cuándo no.</p>
+    <div class="badges">
+      <span id="src" class="srcb">Cargando mapa de utilidad y bloques int8…</span>
+      <span class="srcb warn">Apoyo a la toma de decisiones · No es pronóstico oficial · No reemplaza a SENAMHI</span>
+    </div>
   </header>
 
   <main>
     <section class="pan" id="pick">
-      <h2>1. ¿Dónde y qué día?</h2>
-      <div class="chips" id="chips" aria-label="Ciudades destacadas"></div>
-      <label for="sd">Distrito (también puedes tocarlo en el mapa)</label>
-      <select id="sd"></select>
-      <label for="dd">Fecha consultada</label>
-      <input type="date" id="dd">
-      <div class="chips">
-        <button type="button" id="b1">Último día con datos</button>
-        <button type="button" id="b2">Noche más fría del registro</button>
-        <button type="button" id="live-btn" class="live">⚡ Consultar hoy en tiempo real</button>
+      <h2>1. ¿Qué zona y qué campaña quieres revisar?</h2>
+      <div class="grid2">
+        <div>
+          <label for="sd">Distrito (o tócalo en el mapa)</label>
+          <select id="sd"></select>
+        </div>
+        <div>
+          <label for="sy">Campaña consultada</label>
+          <select id="sy"></select>
+        </div>
       </div>
-      <div id="live-panel" style="display:none"></div>
+
+      <label for="sc">Fecha de corte de la campaña: <b id="cut-lbl" style="color:var(--amb)">9 décadas (fin de noviembre · 9D)</b></label>
+      <input type="range" id="sc" min="3" max="21" step="1" value="9">
+
+      <div class="chips" id="cases" aria-label="Casos históricos y campaña actual">
+        <button type="button" data-yr="2026" class="on">Campaña actual 2026</button>
+        <button type="button" data-yr="1982">Sequía 1982–83 (El Niño)</button>
+        <button type="button" data-yr="1991">Sequía 1991–92</button>
+        <button type="button" data-yr="2015">El Niño 2015–16</button>
+        <button type="button" data-yr="2022">Déficit 2022–23</button>
+      </div>
     </section>
 
     <section class="pan" id="res">
-      <h2>2. Alerta para la noche siguiente</h2>
-      <div class="sem">
-        <div class="lamp" id="lamp"></div>
-        <div>
-          <b id="stt">Calculando…</b>
-          <span id="why"></span>
+      <h2>2. Control de confianza y desenlace de campañas gemelas</h2>
+      <div id="conf-box" class="conf-box">
+        <div class="conf-title">
+          <b id="conf-head">Evaluando señales…</b>
+          <span id="conf-pill" class="pill">…</span>
+        </div>
+        <p id="conf-why" class="note"></p>
+        <div id="rules" class="rules"></div>
+        <div id="prob-wrap" style="margin-top:12px">
+          <h3>¿Cómo terminaron las 6 décadas siguientes en las campañas parecidas?</h3>
+          <div id="prob-bars" class="dist-grid"></div>
+          <p id="dry-summary" class="note"></p>
         </div>
       </div>
     </section>
@@ -54,62 +72,78 @@
           <button type="button" id="zr" aria-label="Ver todo" title="Ver todo">⌂</button>
         </div>
       </div>
+
+      <div class="chips" style="margin:0 0 8px">
+        <button type="button" id="mode-util" class="sec on">Mapa de Utilidad (RPSS en este corte)</button>
+        <button type="button" id="mode-2026" class="sec">Estado campaña 2026 (fin nov)</button>
+      </div>
+
       <div class="wrap">
-        <svg id="map" role="img" aria-label="Mapa de riesgo por distrito de Puno"></svg>
+        <svg id="map" role="img" aria-label="Mapa de los 109 distritos de Puno"></svg>
         <div id="tip"></div>
       </div>
-      <div class="rl" id="rl">
-        <span>Riesgo en la fecha elegida:</span>
-        <i style="background:rgba(111,199,122,.38)"></i>
-        <i style="background:rgba(111,199,122,.55)"></i>
-        <i style="background:rgba(242,165,65,.55)"></i>
-        <i style="background:rgba(242,165,65,.75)"></i>
-        <i style="background:rgba(217,85,63,.8)"></i>
-        <i style="background:rgba(217,85,63,1)"></i>
-        <span>0 → 5 gemelos con helada</span>
+
+      <div class="rl" id="map-leg">
+        <span>Utilidad (RPSS):</span>
+        <i style="background:rgba(217,85,63,.55)"></i><span>Sin mejora (≤0)</span>
+        <i style="background:rgba(242,165,65,.55)"></i><span>Utilidad leve</span>
+        <i style="background:rgba(63,208,201,.75)"></i><span>Útil (supera climatología)</span>
       </div>
       <div class="leg">
         <span style="--c:#9a8a76">Provincias</span>
         <span style="--c:#3d342c">Distritos (109)</span>
         <span style="--c:var(--tq)">Lago Titicaca</span>
       </div>
-      <p class="note">Límites distritales oficiales y lago de Natural Earth. Amantaní (isla) se muestra como punto. Rueda o pellizca para acercar.</p>
+      <p class="note">Cálculo por celda CHIRPS v3 (0.05° ≈ 5 km) agregado por distrito. Bloques cuantizados en <code>int8</code> sin servidor.</p>
+    </section>
+
+    <section class="pan" id="chrt">
+      <h2>3. Lluvia por década: campaña elegida vs. campañas gemelas</h2>
+      <svg id="chart-dek" class="svg-chart" role="img" aria-label="Gráfico de lluvia por década"></svg>
+      <div class="leg" style="margin-top:8px">
+        <span style="--c:var(--amb)">Campaña consultada (barras)</span>
+        <span style="--c:var(--bone)">Normal 1981–2025 (punteada)</span>
+        <span style="--c:var(--tq)">Gemela #1</span>
+        <span style="--c:var(--grn)">Gemela #2</span>
+        <span style="--c:var(--ter)">Gemela #3</span>
+      </div>
     </section>
 
     <section class="pan" id="twn">
-      <h2>Los 5 días gemelos</h2>
+      <h2>4. Campañas pasadas más parecidas (máximo 1 por año)</h2>
       <table>
         <thead>
-          <tr><th>Fecha</th><th>Parecido</th><th>Mínima siguiente</th><th>Resultado</th></tr>
+          <tr><th>Campaña</th><th>RONI (SON)</th><th>Similitud</th><th>Desenlace (6 déc.)</th><th>Racha seca</th></tr>
         </thead>
         <tbody id="tw"></tbody>
       </table>
+      <p class="note" id="base-note"></p>
     </section>
 
-    <details class="pan" id="adv">
-      <summary>Ajustar variables y pesos 8D (avanzado)</summary>
-      <div class="row"><small></small><small>Valor</small><small>Peso en la distancia</small></div>
-      <div id="ctl"></div>
-      <p><button type="button" id="rst">Volver a los valores de la fecha</button></p>
-    </details>
-
-    <details class="pan" id="ev">
-      <summary>Evidencia técnica y validación meteorológica</summary>
-      <h2>¿Acierta? Validación retrospectiva (POD / FAR / CSI / HSS)</h2>
-      <div id="vo"></div>
-      <h2 style="margin-top:16px">Esta consulta</h2>
+    <details class="pan" id="tech">
+      <summary>Pestaña técnica: índice VP-Tree / HNSW, distancias y datos</summary>
       <div class="met">
-        <div><b id="mb">–</b><span>distancias, fuerza bruta</span></div>
-        <div><b id="mv">–</b><span>distancias, VP-tree</span></div>
-        <div><b id="mt">–</b><span>ms por consulta</span></div>
+        <div><b id="mb">–</b><span>vectores en el bloque</span></div>
+        <div><b id="mv">–</b><span>distancias, VP-Tree</span></div>
+        <div><b id="mt">–</b><span>ms en navegador</span></div>
       </div>
-      <p class="note" id="ns"></p>
-      <h2 style="margin-top:16px">Benchmark medido en tu navegador</h2>
-      <p><button type="button" id="bb">Medir con este distrito</button></p>
-      <div id="bo"></div>
-      <p class="note">150 consultas en 8D sobre la serie del distrito. Benchmark con FAISS en Python disponible en <code>scripts/benchmark_completo.py</code>.</p>
+      <p class="note" id="tech-info"></p>
+
+      <div class="chips">
+        <button type="button" id="btn-bench">Medir VP-Tree vs HNSW aquí</button>
+        <button type="button" id="btn-dl" class="sec">Descargar datos de este distrito (JSON)</button>
+      </div>
+      <div id="bo" style="margin-top:10px"></div>
+
+      <h3>Diferencia medida: preliminar vs. final (CHIRPS v3 en Puno)</h3>
+      <div id="prelim-info" class="note">Cargando…</div>
     </details>
   </main>
+
+  <footer>
+    <b>Fuentes y transparencia:</b> Lluvia CHIRPS v3.0 (<code>dekads/</code> 1981–oct 2026 y <code>prelim/</code> nov 2026, ~5 km) · Índices ENSO NOAA CPC (RONI oficial desde feb-2026 y ONI de contraste) · Límites Natural Earth.<br>
+    <b>Aviso importante:</b> Esta herramienta entrega evidencia histórica local para apoyar decisiones técnicas y productivas; <b>no predice cosechas, no es pronóstico oficial y no reemplaza a SENAMHI</b>.
+  </footer>
 
   <script type="module" src="js/app.js"></script>
 </body>

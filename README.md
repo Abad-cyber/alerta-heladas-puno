@@ -1,73 +1,71 @@
-# Días Gemelos — Alerta Local de Heladas en Puno
+# Campañas Gemelas Puno
 
-Sistema de alerta temprana local de heladas agrometeorológicas ($T_{\min} \le 0\,^\circ\text{C}$) para los **109 distritos de Puno**, basado en búsqueda por similitud (*k*-NN exacto con **VP-Tree** y aproximado con **HNSW**) sobre series climáticas históricas y datos en tiempo real vía **Open-Meteo**.
+Sistema gratuito de **apoyo a la toma de decisiones agrícolas** para los **109 distritos de Puno**, basado en búsqueda por similitud de campañas de lluvia análogas sobre **CHIRPS v3.0 (1981–noviembre 2026)** a $\approx 5\text{ km}$ de resolución, con **control de confianza** y **evaluación probabilística (RPSS / Brier)**.
 
-**Curso:** Estructuras de Datos Avanzadas (SIS220 · Unidad 2)  
-**Autores:** Blanca Rosario Llanos Ticona · Abad Poma Maquera  
-**Demo en vivo (GitHub Pages):** https://abad-cyber.github.io/alerta-heladas-puno/
+> **Transparencia:** No es pronóstico oficial, no predice cosechas y no reemplaza a **SENAMHI**. Entrega evidencia histórica local con límites medidos.
 
----
-
-## ¿Cómo funciona?
-
-1. **Vectorización 8D unificada:** Cada día $t$ de un distrito se representa en $\mathbb{R}^8$:
-   $$x = \left[ T_{\min},\, T_{\max},\, RH_{2m},\, WS_{10m},\, SW_{\text{dwn}},\, P_{\text{tot}},\, \sin\!\left(\frac{2\pi \cdot \text{doy}}{365.25}\right),\, \cos\!\left(\frac{2\pi \cdot \text{doy}}{365.25}\right) \right]$$
-   Los vectores se estandarizan ($z$-score) y se ponderan priorizando la temperatura mínima, la humedad relativa y la época del año.
-2. **Búsqueda por similitud:** El motor en navegador (**VP-Tree** de Yianilos y **HNSW** propio) recupera los **5 días gemelos** más parecidos del registro histórico (excluyendo una ventana de $\pm 7$ días alrededor de la fecha consultada para evitar autocorrelación temporal).
-3. **Semáforo explicable:** Se evalúa cuántas de las noches *posteriores* a esos 5 días gemelos terminaron en helada ($T_{\min}^{t+1} \le 0\,^\circ\text{C}$):
-   - **Verde (Riesgo bajo):** 0–1 de 5 gemelos con helada.
-   - **Ámbar (Riesgo medio):** 2–3 de 5 gemelos con helada.
-   - **Rojo (Riesgo alto):** 4–5 de 5 gemelos con helada.
-4. **Consulta en vivo (Open-Meteo):** El botón **«⚡ Consultar hoy en tiempo real»** obtiene el clima de hoy para las coordenadas del distrito seleccionado y consulta sus días gemelos al instante.
-5. **Validación meteorológica retrospectiva:** Calcula matriz de confusión ($TP, FN, FP, TN$), **POD**, **FAR**, **CSI** (*Threat Score*) y **HSS** (*Heidke Skill Score*), comparando **Días Gemelos** frente a la línea base de **Persistencia**.
+**Demo web estática (GitHub Pages):** https://abad-cyber.github.io/alerta-heladas-puno/
 
 ---
 
-## Estructura del proyecto
+## Cómo funciona
+
+1. **Datos reales (~5 km):** **2,272 celdas** de **CHIRPS v3.0** (`0.05°`, `1981.01.1`–`2026.10.3` final vía Source Cooperative COG + `2026.11.1`–`2026.11.3` preliminar vía CHC UCSB) + índices **NOAA CPC** (**RONI** oficial desde feb-2026 como principal y **ONI** como contraste).
+2. **Vector de dimensión creciente (`3D → 21D`):** Cada campaña inicia el **1 de septiembre**. En cada corte por década (10 días), el vector almacena anomalías estandarizadas *leave-one-year-out* (sin el año evaluado).
+3. **Búsqueda y desenlace:** El motor (**VP-Tree exacto** y **HNSW propio**) busca en celdas cercanas ($\le 25\text{ km}$) conservando **máximo 1 vecino por año** y entrega la distribución ponderada de las **6 décadas siguientes** (`bajo / normal / alto` + racha seca en décadas) junto a la **tasa base normal**.
+4. **Control de confianza («Sin señal útil»):** Solo muestra resultado si (1) `RPSS > 0` en esa zona y corte, (2) hay al menos `10` análogos independientes y (3) la distancia top-5 no supera el percentil 90 histórico. Si falla alguna regla, declara **«Sin señal útil»**.
+5. **Cero servidor y respaldo sin conexión:** Bloques precalculados cuantizados en **`int8`** por distrito (`data/bloques/d_<id>.json`) con ejemplo embebido en `js/offline_sample.js`.
+
+---
+
+## Resultados medidos
+
+### Evaluación *leave-one-year-out* (45 campañas: 1981–2025)
+- Celdas con utilidad positiva (`RPSS > 0`): **35.8 %** en `7D`, **37.3 %** en `16D` y **41.9 %** en `21D`.
+- Campaña en curso `2026` al cierre de noviembre (`9D`, `RONI SON 2026 = +2.15`): **24 de 109 distritos** cumplen el control de confianza y **85** reportan honestamente *«Sin señal útil»*.
+- Diferencia medida `prelim` vs `final` sobre Puno (6 décadas de 2026): MAE `0.37–18.26 mm`, correlación espacial $r = 0.949\text{–}0.991$.
+
+### Benchmark de estructuras de datos (`N = 15,030` vectores reales de Puno, $k=10$)
+
+| Dimensión | Método | ms/consulta | Recall@10 | Distancias / consulta |
+| :--- | :--- | :---: | :---: | :---: |
+| **3D (Sep)** | Fuerza bruta NumPy | 0.215 | 1.000 | 15,030 (100.0 %) |
+| **3D (Sep)** | **VP-Tree propio** | 0.221 | 1.000 | **137.7 (0.9 %)** |
+| **9D (Nov)** | **VP-Tree propio** | 2.621 | 1.000 | 1,648.5 (11.0 %) |
+| **9D (Nov)** | **HNSW propio (`ef=40`)** | 0.479 | 1.000 | **246.9 (1.6 %)** |
+| **18D (Feb)** | **VP-Tree propio** | 8.179 | 1.000 | 5,016.1 (33.4 %) |
+| **18D (Feb)** | **HNSW propio (`ef=80`)** | 0.652 | 0.983 | **334.1 (2.2 %)** |
+
+**Escala andina real (`N = 1,000,000` vectores en 12D de `26,053` celdas CHIRPS v3):** Fuerza bruta NumPy `37.196 ms` (`26.9 QPS`, `48.0 MB`) vs `cKDTree (SciPy)` `1.095 ms` (`913.1 QPS`, `76.4 MB`, `Recall@10 = 1.000`). Reproducible con `FAISS` y `hnswlib` en `notebooks/pipeline_colab.ipynb`.
+
+---
+
+## Estructura del repositorio
 
 ```text
-├── index.html                        # Demo web principal (ligero y modular)
-├── css/
-│   └── estilo.css                    # Estilos oscuros y diseño responsivo móvil
+├── index.html                        # Demo web principal estática (sin API en vivo)
+├── css/estilo.css                    # Estilos responsivos móvil-primero
 ├── js/
-│   ├── app.js                        # Orquestación 8D, semáforo, validación POD/FAR/CSI
-│   ├── vptree.js                     # Vantage-Point Tree (búsqueda exacta)
-│   ├── hnsw.js                       # HNSW en JavaScript (búsqueda aproximada)
-│   ├── openmeteo.js                  # Cliente Open-Meteo Forecast en tiempo real
-│   └── mapa.js                       # Geometría SVG de los 109 distritos de Puno
+│   ├── app.js                        # Bloques int8, control de confianza, búsqueda en JS
+│   ├── graficos.js                   # Barras por década + distribución vs tasa base
+│   ├── mapa.js                       # Geometría SVG de los 109 distritos de Puno
+│   ├── vptree.js / hnsw.js           # Implementaciones propias en JavaScript
+│   └── offline_sample.js             # Respaldo precargado sin conexión
 ├── data/
-│   ├── clima_puno.json               # Serie histórica diaria (NASA POWER MERRA-2)
-│   └── distritos_puno.json           # Coordenadas de los 109 distritos
+│   ├── utilidad_puno.json            # Mapa de utilidad (RPSS por distrito y corte)
+│   ├── indices_enso.json             # NOAA RONI y ONI
+│   ├── prelim_vs_final.json          # Diferencia medida preliminar vs final
+│   ├── benchmark_campanas.json       # Resultados reales del benchmark
+│   └── bloques/d_<id>.json           # 109 bloques cuantizados en int8
 ├── scripts/
-│   ├── descargar_era5_land.py        # Descarga histórica de alta resolución ERA5-Land (0.1°)
-│   └── benchmark_completo.py         # Benchmark QPS vs Recall@10 (NumPy, cKDTree, FAISS)
-├── PLAN_MEJORAS_Y_ACTUALIZACIONES.md # Plan técnico detallado
-└── README.md
-```
-
----
-
-## Ejecución local
-
-Al usar módulos ES (`<script type="module">`) y `fetch('data/clima_puno.json')`, abre el proyecto mediante un servidor HTTP local:
-
-```bash
-python -m http.server 8080
-```
-
-Luego abre `http://localhost:8080` en tu navegador.
-
-### Descargar datos ERA5-Land de mayor resolución (~11 km)
-
-```bash
-python scripts/descargar_era5_land.py 2015-01-01 2025-11-25
-```
-
-El archivo generado (`data/clima_puno_era5land.json`) puede cargarse directamente en la interfaz web mediante **«Cargar otro clima (JSON)»**.
-
-### Benchmark en Python (FAISS vs cKDTree vs Fuerza Bruta)
-
-```bash
-pip install faiss-cpu scipy numpy
-python scripts/benchmark_completo.py data/clima_puno.json 200000
+│   ├── 01_verificar_chirps.py        # Verificación CHIRPS v3 y NOAA
+│   ├── 02_descargar_recortar.py      # Descarga COG/prelim de Puno + recuadro andino
+│   ├── 03_procesar_campanas.py       # Anomalías LOYO, terciles y racha seca
+│   ├── 04_evaluar_rpss.py            # Evaluación RPSS/Brier + bootstrap anual
+│   ├── 05_benchmark_indices.py       # VP-Tree, HNSW, cKDTree, FAISS/hnswlib (3D..18D, 1M)
+│   └── 06_exportar_bloques_int8.py   # Exportación de bloques int8 y respaldo offline
+├── notebooks/pipeline_colab.ipynb    # Pipeline reproducible completo en Google Colab
+└── docs/
+    ├── articulo_4pag.md              # Base del artículo científico (4 páginas)
+    └── guion_video_2min.md           # Guion del video de 2 minutos
 ```

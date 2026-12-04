@@ -2,6 +2,7 @@
 cache_power/
 data/cache/
 data/cache_era5/
+data/raw/
 __pycache__/
 *.pyc
 *.pyo
