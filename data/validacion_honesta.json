@@ -1,0 +1,258 @@
+{
+ "cortes": [
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18,
+  19,
+  20,
+  21
+ ],
+ "nota": "RPSS agrupado sobre distritos, cortes 9..21 y 45 años; IC95 % por bootstrap de años.",
+ "metricas": {
+  "euc": {
+   "rpss": -0.035,
+   "ic": [
+    -0.0494,
+    -0.0206
+   ]
+  },
+  "recencia": {
+   "rpss": -0.0366,
+   "ic": [
+    -0.0495,
+    -0.0217
+   ]
+  },
+  "correlacion": {
+   "rpss": -0.034,
+   "ic": [
+    -0.0458,
+    -0.0208
+   ]
+  },
+  "mahalanobis": {
+   "rpss": -0.0359,
+   "ic": [
+    -0.0494,
+    -0.0224
+   ]
+  },
+  "euc+RONI": {
+   "rpss": -0.0421,
+   "ic": [
+    -0.0576,
+    -0.0276
+   ]
+  },
+  "persistencia": {
+   "rpss": -0.0336,
+   "ic": [
+    -0.0414,
+    -0.0256
+   ]
+  },
+  "solo-RONI": {
+   "rpss": -0.0518,
+   "ic": [
+    -0.0669,
+    -0.0365
+   ]
+  },
+  "analogos25+clim75": {
+   "rpss": 0.0013,
+   "ic": [
+    -0.0027,
+    0.0047
+   ]
+  },
+  "analogos50+clim50": {
+   "rpss": -0.0042,
+   "ic": [
+    -0.0117,
+    0.0033
+   ]
+  },
+  "analogos75+clim25": {
+   "rpss": -0.0162,
+   "ic": [
+    -0.0276,
+    -0.005
+   ]
+  }
+ },
+ "control_walk_forward": {
+  "anios_prueba": [
+   2001,
+   2025
+  ],
+  "sin_control": {
+   "rpss": -0.0184
+  },
+  "control_en_muestra": {
+   "rpss": 0.0369,
+   "cobertura": 0.396
+  },
+  "control_walk_forward": {
+   "rpss": -0.0056,
+   "cobertura": 0.478,
+   "ic": [
+    -0.0216,
+    0.0103
+   ]
+  },
+  "nota": "en_muestra decide con TODOS los años (optimista); walk_forward decide solo con años anteriores y gemelas solo de años anteriores."
+ },
+ "confiabilidad_lluvia_baja": {
+  "analogos_crudo": [
+   [
+    0.109,
+    0.201,
+    9177
+   ],
+   [
+    0.256,
+    0.281,
+    22080
+   ],
+   [
+    0.41,
+    0.378,
+    19774
+   ],
+   [
+    0.57,
+    0.523,
+    10251
+   ],
+   [
+    0.723,
+    0.6,
+    2395
+   ],
+   [
+    0.866,
+    0.602,
+    88
+   ]
+  ],
+  "mezcla_25_75": [
+   [
+    0.303,
+    0.257,
+    31257
+   ],
+   [
+    0.371,
+    0.441,
+    32508
+   ]
+  ],
+  "frecuencia_base_baja": 0.351,
+  "nota": "cada fila = [prob. pronosticada media, frecuencia observada, n]"
+ },
+ "racha_seca_3dec": {
+  "brier_skill": -0.0675,
+  "frecuencia_base": 0.168,
+  "nota": "BSS > 0 = mejor que la frecuencia climatológica",
+  "brier_skill_mezcla50": -0.0139
+ },
+ "por_region": {
+  "Carabaya+Sandia (ceja de selva)": {
+   "distritos": 20,
+   "rpss": -0.0424,
+   "rpss_mezcla50": -0.0062
+  },
+  "resto (altiplano)": {
+   "distritos": 89,
+   "rpss": -0.0335,
+   "rpss_mezcla50": -0.0037
+  }
+ },
+ "por_corte": [
+  {
+   "corte": 9,
+   "euc": -0.0696,
+   "mezcla50": -0.0217,
+   "roni": -0.0214
+  },
+  {
+   "corte": 10,
+   "euc": -0.0204,
+   "mezcla50": 0.0057,
+   "roni": -0.0548
+  },
+  {
+   "corte": 11,
+   "euc": -0.0259,
+   "mezcla50": -0.0009,
+   "roni": -0.0554
+  },
+  {
+   "corte": 12,
+   "euc": -0.0304,
+   "mezcla50": -0.003,
+   "roni": -0.0494
+  },
+  {
+   "corte": 13,
+   "euc": -0.042,
+   "mezcla50": -0.0078,
+   "roni": -0.0593
+  },
+  {
+   "corte": 14,
+   "euc": -0.0551,
+   "mezcla50": -0.0157,
+   "roni": -0.0572
+  },
+  {
+   "corte": 15,
+   "euc": -0.0016,
+   "mezcla50": 0.0117,
+   "roni": -0.0473
+  },
+  {
+   "corte": 16,
+   "euc": -0.0044,
+   "mezcla50": 0.0111,
+   "roni": -0.0576
+  },
+  {
+   "corte": 17,
+   "euc": -0.0489,
+   "mezcla50": -0.0111,
+   "roni": -0.061
+  },
+  {
+   "corte": 18,
+   "euc": -0.0652,
+   "mezcla50": -0.0188,
+   "roni": -0.0604
+  },
+  {
+   "corte": 19,
+   "euc": -0.0539,
+   "mezcla50": -0.0112,
+   "roni": -0.0401
+  },
+  {
+   "corte": 20,
+   "euc": -0.0128,
+   "mezcla50": 0.0062,
+   "roni": -0.0494
+  },
+  {
+   "corte": 21,
+   "euc": -0.0276,
+   "mezcla50": -0.0001,
+   "roni": -0.0654
+  }
+ ]
+}

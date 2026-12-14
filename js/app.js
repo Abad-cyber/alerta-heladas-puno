@@ -1,15 +1,20 @@
 /**
  * app.js — Lógica principal de «Campañas Gemelas Puno»
- * Soporta dos fuentes con el mismo motor VP-Tree / HNSW en el navegador:
+ * Soporta dos fuentes con el mismo motor VP-Tree / MVP-Tree / BKT / HNSW en el navegador:
  *   1. Bloques int8 precalculados por distrito (CHIRPS v3.0, 109 distritos) + fallback offline
  *   2. Consulta puntual exacta (lat, lon) en vivo vía Open-Meteo Archive (ERA5-Land 1981–hoy) + Forecast 7 días
  */
 
 import { build, knn, dist, resetCounter, getCounter } from './vptree.js';
+import { build as buildMvpt, knn as knnMvpt }           from './mvpt.js';
+import { build as buildBkt, range as rangeBkt, toTercile, hamming, resetBktCounter, getBktCounter } from './bkt.js';
 import { hnsw }                                       from './hnsw.js';
 import { G }                                          from './mapa.js';
 import { dekLabel, renderDecadalChart, renderProbBars } from './graficos.js';
 import { OFFLINE_BLOCK }                              from './offline_sample.js';
+import { renderZona }                                 from './zona.js';
+import { nasaTpl }                                    from './nasa.js';
+import { renderHermanos }                             from './huellas.js';
 import { consultarPuntoExacto }                       from './punto_api.js';
 
 /* ═══════════════════════════════════════════════════════════════
@@ -18,6 +23,7 @@ import { consultarPuntoExacto }                       from './punto_api.js';
 
 const TOP_M_YEARS  = 15;
 const MIN_ANALOGS  = 10;
+const ALPHA_GEMELAS = 0.25; // mezcla publicada: 25% años parecidos + 75% climatología habitual
 const TERCIL_NAMES = ['Menos lluvia', 'Normal', 'Más lluvia'];
 const TERCIL_CLS   = ['bajo', 'normal', 'alto'];
 
@@ -85,6 +91,27 @@ function friendlyEnso(roni) {
   return 'Año normal';
 }
 
+const $ = id => document.getElementById(id);
+
+let UTIL_DATA    = null;
+let PRELIM_DATA  = null;
+let BENCH_DATA   = null;
+let VAL_DATA     = null;
+let REG_DATA     = null;
+let curDist      = 0;
+let curYear      = 2026;
+let curCut       = 9;
+let mapMode      = 'util';   // 'util' | '2026'
+let baseMode     = 'osm';    // 'osm' | 'sat' | 'nasa' | 'svg'
+let sourceMode   = 'dist';   // 'dist' | 'point'
+let curCrop      = 'papa';
+let curPointData = null;
+let offlineMode  = false;
+let lMap         = null;
+let lLayers      = [];
+let lTiles       = {};
+let lPointMarker = null;
+
 function renderTodayBanner(latestDekCount = 9) {
   const now = new Date();
   const fechaHoy = now.toLocaleDateString('es-PE', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -107,25 +134,6 @@ function renderTodayBanner(latestDekCount = 9) {
       `<small style="color:var(--mut)">Último tramo disponible en 2026–27 (${modoTag}): <b>${friendlyCutName(latestDekCount)}</b> (${latestDekCount * 10} días desde el 1 de septiembre).</small>`;
   }
 }
-
-const $ = id => document.getElementById(id);
-
-let UTIL_DATA    = null;
-let PRELIM_DATA  = null;
-let BENCH_DATA   = null;
-let curDist      = 0;
-let curYear      = 2026;
-let curCut       = 9;
-let mapMode      = 'util';   // 'util' | '2026'
-let baseMode     = 'osm';    // 'osm' | 'sat' | 'svg'
-let sourceMode   = 'dist';   // 'dist' | 'point'
-let curCrop      = 'papa';
-let curPointData = null;
-let offlineMode  = false;
-let lMap         = null;
-let lLayers      = [];
-let lTiles       = {};
-let lPointMarker = null;
 
 function cropStageGuide(cut, cropKey = curCrop) {
   const crop = CROPS[cropKey] || CROPS.papa;
@@ -183,7 +191,7 @@ function rng(s) {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   2. MAPA REAL (LEAFLET OPENSTREETMAP / SATÉLITE) + RESPALDO SVG
+   2. MAPA REAL (LEAFLET OSM / SATÉLITE / NASA NUBES) + RESPALDO SVG
    ═══════════════════════════════════════════════════════════════ */
 
 const svg = $('map');
@@ -228,8 +236,8 @@ function districtTooltipText(id) {
     const ci = Math.max(0, Math.min(18, curCut - 3));
     const rpss = ud.rpss_por_corte[ci];
     extra = mapMode === 'util'
-      ? (rpss > 0 ? ' · Sí ayuda en esta fecha' : ' · Aún sin señal clara')
-      : (ud.corte_9_en_rango_2026 ? (ud.corte_9_util ? ' · Con señal útil' : ' · Sin señal clara') : ' · Año fuera de lo común');
+      ? (rpss > 0 ? ' · Señal histórica' : ' · Sin señal útil')
+      : (ud.corte_9_en_rango_2026 ? (ud.corte_9_util ? ' · Señal histórica' : ' · Sin señal útil') : ' · Año fuera de lo común');
   }
   return `<b>${g.n}</b> · ${g.p}${extra}`;
 }
@@ -249,6 +257,13 @@ function buildLeafletMap() {
     lTiles.sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
       maxZoom: 18,
       attribution: '© Esri World Imagery'
+    });
+    const f = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
+    lTiles.nasa = L.layerGroup([
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 })
+    ]);
+    nasaTpl(f, 6).then(r => {
+      if (r) lTiles.nasa.addLayer(L.tileLayer(r.url, { maxNativeZoom: 9, maxZoom: 12, opacity: 0.9, attribution: 'NASA GIBS · ' + r.date }));
     });
     lTiles.osm.addTo(lMap);
 
@@ -294,6 +309,7 @@ function setBasemap(mode) {
 
   $('base-osm').classList.toggle('on', mode === 'osm');
   $('base-sat').classList.toggle('on', mode === 'sat');
+  $('base-nasa').classList.toggle('on', mode === 'nasa');
   $('base-svg').classList.toggle('on', mode === 'svg');
 
   if (mode === 'svg') {
@@ -308,6 +324,7 @@ function setBasemap(mode) {
     if (lMap) {
       if (lMap.hasLayer(lTiles.osm)) lMap.removeLayer(lTiles.osm);
       if (lMap.hasLayer(lTiles.sat)) lMap.removeLayer(lTiles.sat);
+      if (lMap.hasLayer(lTiles.nasa)) lMap.removeLayer(lTiles.nasa);
       lTiles[mode].addTo(lMap);
       lMap.invalidateSize();
     }
@@ -423,7 +440,7 @@ function paintMap() {
       lLayers[j].setStyle({
         fillColor: col.fill,
         fillOpacity: op,
-        color: isSel ? '#F2A541' : (baseMode === 'sat' ? '#d8cbb9' : '#2f2822'),
+        color: isSel ? '#F2A541' : (baseMode === 'sat' || baseMode === 'nasa' ? '#d8cbb9' : '#2f2822'),
         weight: isSel ? 2.6 : 1
       });
     }
@@ -513,16 +530,12 @@ function activeDataObj() {
   return BLOCK_CACHE[curDist] || OFFLINE_BLOCK;
 }
 
-/**
- * Extrae vectores de búsqueda de dimensión `cut` para VP-Tree/HNSW,
- * tanto para bloques int8 distritales como para series de punto exacto Open-Meteo.
- */
 function buildCutVectors(dataObj, cut, exclYearIdx) {
   const key = `${dataObj.id}|${cut}|${exclYearIdx}`;
   if (INDEX_CACHE[key]) return INDEX_CACHE[key];
 
   const X = [];
-  const meta = []; // { yrIdx, cellIdx, tercil, dry }
+  const meta = [];
   const ci = cut - 3;
 
   if (dataObj.isPointMode) {
@@ -571,20 +584,18 @@ function buildCutVectors(dataObj, cut, exclYearIdx) {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   4. INDICADORES VISUALES (KPI), PRONÓSTICO 7D Y CONTROL DE CONFIANZA
+   4. KPIs VISUALES, PRONÓSTICO 7D, CONTROL Y HONESTIDAD CIENTÍFICA
    ═══════════════════════════════════════════════════════════════ */
 
-function renderCropCards({ dataObj, queryRain, meanRain, curCutVal, allPass, probs, avgDry }) {
+function renderCropCards({ dataObj, queryRain, meanRain, curCutVal, allPass, probsCal, avgDry }) {
   const crop = CROPS[curCrop] || CROPS.papa;
 
-  // 1. Lluvia acumulada hasta la fecha de corte
   const sumQ = queryRain.slice(0, curCutVal).reduce((s, v) => s + v, 0);
   const sumM = meanRain.slice(0, curCutVal).reduce((s, v) => s + v, 0);
   const diffPct = sumM > 0 ? Math.round((sumQ / sumM - 1) * 100) : 0;
   const rainCls = diffPct < -25 ? 'alert' : (diffPct < -10 ? 'warn' : 'good');
   const rainTxt = `${diffPct >= 0 ? '+' : ''}${diffPct}% vs normal (${Math.round(sumM)} mm)`;
 
-  // 2. Humedad actual del suelo (en vivo en punto exacto, o comparativo último tramo en distrito)
   let soilVal = '–', soilSub = '', soilCls = '';
   if (dataObj.isPointMode && dataObj.soilMoisturePct != null) {
     const sm = dataObj.soilMoisturePct;
@@ -600,8 +611,7 @@ function renderCropCards({ dataObj, queryRain, meanRain, curCutVal, allPass, pro
     soilCls = lastQ < lastM * 0.6 ? 'warn' : 'good';
   }
 
-  // 3. Riesgo de helada en 7 días (solo en punto exacto; en distrito invita a tocar mapa)
-  let frostVal = 'Modo distrito', frostSub = 'Toca «📍 Punto exacto» para ver °C mínimos', frostCls = '';
+  let frostVal = 'Modo distrito', frostSub = 'Activa «📍 Tocar punto exacto» para ver °C mínimos', frostCls = '';
   if (dataObj.isPointMode && dataObj.forecast7 && dataObj.forecast7.length) {
     const minT = Math.min(...dataObj.forecast7.map(d => d.tmin));
     const coldDays = dataObj.forecast7.filter(d => d.tmin <= crop.frostThr).length;
@@ -618,13 +628,12 @@ function renderCropCards({ dataObj, queryRain, meanRain, curCutVal, allPass, pro
     }
   }
 
-  // 4. Tendencia próximos 2 meses
-  let tendVal = 'Sin señal clara', tendSub = 'Años no coinciden lo suficiente', tendCls = 'warn';
+  let tendVal = 'Pocas coincidencias', tendSub = 'Revisa la tabla inferior', tendCls = 'warn';
   if (allPass) {
     let bestI = 0;
-    if (probs[1] > probs[bestI]) bestI = 1;
-    if (probs[2] > probs[bestI]) bestI = 2;
-    tendVal = `${Math.round(probs[bestI] * 100)}% ${TERCIL_NAMES[bestI]}`;
+    if (probsCal[1] > probsCal[bestI]) bestI = 1;
+    if (probsCal[2] > probsCal[bestI]) bestI = 2;
+    tendVal = `${Math.round(probsCal[bestI] * 100)}% ${TERCIL_NAMES[bestI]}`;
     tendSub = `Pausa seca media: ~${Math.round(avgDry * 10)} días`;
     tendCls = bestI === 0 ? 'alert' : (bestI === 1 ? 'good' : 'warn');
   }
@@ -685,6 +694,45 @@ function syncStageButtons() {
   });
 }
 
+function fmtS(v) { return (v >= 0 ? '+' : '') + v.toFixed(3).replace('.', ','); }
+
+function renderHonesto(blockForReg, isCurrentCamp) {
+  const cw = VAL_DATA && VAL_DATA.control_walk_forward;
+  const wf = cw ? `${fmtS(cw.control_walk_forward.rpss)} (IC 95 %: ${fmtS(cw.control_walk_forward.ic[0])} a ${fmtS(cw.control_walk_forward.ic[1])})` : 'cercano a 0';
+  $('honest-note').innerHTML = `<b>Cómo leer esto:</b> son años reales parecidos, no una predicción. Al probar el método solo con años anteriores, no superó a la lluvia habitual de siempre (RPSS ${wf}). Por eso las barras mezclan lo observado en años parecidos con lo habitual.`;
+  const reg = $('reg-note');
+  const e = REG_DATA && REG_DATA.distritos && blockForReg && REG_DATA.distritos.find(d => d.id === blockForReg.id);
+  if (isCurrentCamp && curCut === 9 && e && sourceMode === 'dist') {
+    const p = e.p_publicada.map(v => Math.round(v * 100) + '%').join(' · ');
+    reg.style.display = 'block';
+    reg.innerHTML = `📌 <b>Registro 2026-27 (${REG_DATA.creado})</b>, huella SHA-256 <code>${REG_DATA.sha256.slice(0, 12)}…</code>: ${p} (menos · normal · más lluvia). ${e.pasa_control ? '' : 'Este distrito no pasa el control: se registra igual para comprobar si el control acierta al callar. '}Se evaluará con CHIRPS de diciembre a enero, sin poder ajustarlo después.`;
+  } else {
+    reg.style.display = 'none';
+  }
+}
+
+function renderValidacion() {
+  const box = $('tech-val');
+  if (!box || !VAL_DATA) return;
+  const m = VAL_DATA.metricas, cw = VAL_DATA.control_walk_forward, rs = VAL_DATA.racha_seca_3dec;
+  const rows = [
+    ['Control con todos los años (optimista)', cw.control_en_muestra.rpss],
+    ['Control walk-forward (honesto)', cw.control_walk_forward.rpss],
+    ['Euclidiana (actual)', m.euc.rpss],
+    ['Correlación', m.correlacion.rpss],
+    ['Mahalanobis', m.mahalanobis.rpss],
+    ['Con peso reciente', m.recencia.rpss],
+    ['Euclidiana + RONI', m['euc+RONI'].rpss],
+    ['Persistencia', m.persistencia.rpss],
+    ['Solo RONI', m['solo-RONI'].rpss],
+    ['Mezcla 25 % años parecidos + 75 % habitual (publicada)', m['analogos25+clim75'].rpss]
+  ];
+  const rel = VAL_DATA.confiabilidad_lluvia_baja.analogos_crudo.map(r => `${Math.round(r[0] * 100)}% → ${Math.round(r[1] * 100)}%`).join(' · ');
+  box.innerHTML = `<h3 style="margin:14px 0 6px">Validación honesta (cortes 9–21, 109 distritos, 45 campañas)</h3>
+    <table class="t"><tr><th>Método</th><th>RPSS vs climatología</th></tr>${rows.map(r => `<tr><td>${r[0]}</td><td><code>${fmtS(r[1])}</code></td></tr>`).join('')}</table>
+    <p class="note">RPSS &gt; 0 = mejor que decir siempre «lo habitual». Ningún método supera a la climatología; la mezcla publicada nunca es peor. Probabilidad de lluvia baja, pronosticada → observada: ${rel}. Racha seca ≥ 3 décadas: BSS ${fmtS(rs.brier_skill)}.</p>`;
+}
+
 function evaluateActive() {
   const dataObj = activeDataObj();
   const refBlock = BLOCK_CACHE[curDist] || OFFLINE_BLOCK;
@@ -707,7 +755,6 @@ function evaluateActive() {
 
   const idxObj = buildCutVectors(dataObj, curCut, exclIdx);
 
-  // Vector de consulta
   const qVec = new Array(curCut);
   if (dataObj.isPointMode) {
     const srcAnom = isCurrentCamp ? dataObj.anom_cur : dataObj.anom_loyo[exclIdx];
@@ -722,7 +769,6 @@ function evaluateActive() {
     }
   }
 
-  // Búsqueda VP-Tree (hasta 250 candidatos si hay múltiples celdas, máximo 1 vecino por año)
   resetCounter();
   const t0 = performance.now();
   const rawHits = knn(idxObj.tree, idxObj.X, qVec, Math.min(250, idxObj.X.length));
@@ -755,23 +801,23 @@ function evaluateActive() {
   const r3Pass = d5Mean <= d5Thr;
   const allPass = r1Pass && r2Pass && r3Pass;
 
+  const baseRate = dataObj.base_rate[ci];
+  const probsCal = probs.map((p, i) => ALPHA_GEMELAS * p + (1 - ALPHA_GEMELAS) * baseRate[i]);
   const queryRain = isCurrentCamp ? curRainSeries : dataObj.rain_rep[exclIdx];
   const avgDry = analogs.reduce((s, a, i) => s + a.dry * (weights[i] / wSum), 0);
   const maxDry = analogs.length ? Math.max(...analogs.slice(0, 5).map(a => a.dry)) : 0;
 
-  // Render 4 tarjetas KPI y pronóstico de 7 días (si es punto exacto)
   renderCropCards({
     dataObj,
     queryRain,
     meanRain: dataObj.mean_rep,
     curCutVal: curCut,
     allPass,
-    probs,
+    probsCal,
     avgDry
   });
   renderForecast7(dataObj.isPointMode ? dataObj.forecast7 : null);
 
-  // Panel de Control de Confianza
   const box = $('conf-box');
   box.className = 'conf-box ' + (allPass ? 'ok' : 'nosig');
   const pill = $('conf-pill');
@@ -781,17 +827,13 @@ function evaluateActive() {
     $('conf-head').textContent = `Sí hay años parecidos en ${dataObj.n}`;
     pill.className = 'pill ok';
     pill.textContent = 'Evidencia útil';
-    $('conf-why').textContent = `Para la campaña ${campTxt} hasta ${fechaTxt.toLowerCase()}, encontramos ${analogs.length} años pasados comparables que sí ayudan a orientar expectativas frente a un año normal.`;
+    $('conf-why').textContent = `Para la campaña ${campTxt} hasta ${fechaTxt.toLowerCase()}, encontramos ${analogs.length} años pasados comparables. Son contexto histórico para conversar y planificar, no un pronóstico confirmado.`;
     $('prob-wrap').style.display = 'block';
   } else {
-    $('conf-head').textContent = `Sin señal clara en ${dataObj.n}`;
+    $('conf-head').textContent = `Pocas coincidencias en ${dataObj.n}`;
     pill.className = 'pill no';
     pill.textContent = 'Sin señal útil';
-    const motivos = [];
-    if (!r1Pass) motivos.push(`en años anteriores las lluvias hasta ${fechaTxt.toLowerCase()} todavía no anticiparon bien los meses siguientes aquí`);
-    if (!r2Pass) motivos.push('hay muy pocos años pasados comparables');
-    if (!r3Pass) motivos.push('esta campaña es demasiado distinta a todo lo visto desde 1981');
-    $('conf-why').textContent = `Por honestidad no mostramos una tendencia porque ${motivos.join(' y ')}. Puedes mover la fecha de corte o explorar otra zona del mapa.`;
+    $('conf-why').textContent = `Hasta ${fechaTxt.toLowerCase()}, la campaña ${campTxt} no se parece con claridad a las pasadas en esta zona. Revisa las campañas de la tabla una por una y apóyate en tu criterio local. Puedes mover la fecha o tocar otro distrito del mapa.`;
     $('prob-wrap').style.display = 'none';
   }
 
@@ -809,8 +851,9 @@ function evaluateActive() {
       <span>${r3Pass ? '✅ Dentro de lo habitual (1981–2025)' : '⚠️ Fuera de lo común'}</span>
     </div>`;
 
-  const baseRate = dataObj.base_rate[ci];
-  renderProbBars($('prob-bars'), probs, baseRate);
+  renderProbBars($('prob-bars'), probsCal, baseRate);
+  $('prob-raw').textContent = `Años parecidos sin ajustar: ${probs.map(p => Math.round(p * 100) + '%').join(' · ')} (menos · normal · más lluvia). Se mezclan con lo habitual porque, probados con años anteriores, los años parecidos solos exageran.`;
+  renderHonesto(refBlock, isCurrentCamp);
   $('dry-summary').textContent = `Pausas secas en los siguientes 2 meses: promedio ~${Math.round(avgDry * 10)} días seguidos (hasta ${maxDry * 10} días en los casos más parecidos).`;
 
   const ag = cropStageGuide(curCut, curCrop);
@@ -844,9 +887,16 @@ function evaluateActive() {
     </tr>`;
   }).join('');
 
+  if (!dataObj.isPointMode) {
+    renderZona(dataObj, analogs.slice(0, 3), curCut, allPass, (lLayers[dataObj.id] && lLayers[dataObj.id].getLatLngs) ? lLayers[dataObj.id].getLatLngs() : null);
+    renderHermanos(dataObj, isCurrentCamp ? 2026 : curYear, curCut, { select: selectDistrict, layers: lLayers, map: lMap, dist: G.dist });
+  } else {
+    renderZona(refBlock, analogs.slice(0, 3), curCut, allPass, (lLayers[refBlock.id] && lLayers[refBlock.id].getLatLngs) ? lLayers[refBlock.id].getLatLngs() : null);
+    renderHermanos(refBlock, isCurrentCamp ? 2026 : curYear, curCut, { select: selectDistrict, layers: lLayers, map: lMap, dist: G.dist });
+  }
+
   $('base-note').textContent = `En un año cualquiera en ${dataObj.n}, lo habitual para los próximos 2 meses es: ${Math.round(baseRate[0]*100)}% menos lluvia · ${Math.round(baseRate[1]*100)}% normal · ${Math.round(baseRate[2]*100)}% más lluvia.`;
 
-  // Pestaña técnica
   const roni26 = dataObj.roni_2026 ?? refBlock.roni_2026 ?? '–';
   $('tech-rules-detail').innerHTML =
     `<b>Métricas de control:</b> corte = <code>${curCut}D</code> | <code>RPSS = ${rpssVal >= 0 ? '+' : ''}${rpssVal.toFixed(3)}</code> | ` +
@@ -876,7 +926,7 @@ function evaluateActive() {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   5. BENCHMARK EN NAVEGADOR (VP-TREE VS HNSW)
+   5. BENCHMARK EN NAVEGADOR (VP-TREE, MVP-TREE, BKT, HNSW)
    ═══════════════════════════════════════════════════════════════ */
 
 function runBrowserBench() {
@@ -916,6 +966,18 @@ function runBrowserBench() {
   const hb = performance.now() - t0;
   const h = measure(q => hn.search(q, k, 40));
 
+  const mv = buildMvpt(X.map((_, i) => i), X, rng(7));
+  const m = measure(q => knnMvpt(mv, X, q, k));
+  const mvOk = m[2].every((res, j) => res.every((e, i) => Math.abs(e[0] - b[2][j][i][0]) < 1e-9));
+
+  const S = X.map(toTercile), bk = buildBkt(S.map((_, i) => i), S);
+  const QS = Q.map(q => toTercile(q)), R = 1;
+  resetBktCounter();
+  const tb = performance.now();
+  const bo = QS.map(q => rangeBkt(bk, S, q, R));
+  const bms = (performance.now() - tb) / QS.length, bd = getBktCounter() / QS.length;
+  const bOk = QS.every((q, j) => bo[j].length === S.filter(x => hamming(q, x) <= R).length);
+
   const rec = h[2].reduce((s, res, j) =>
     s + res.filter(e => b[2][j].some(f => f[1] === e[1])).length, 0
   ) / Math.max(1, Q.length * k);
@@ -925,9 +987,12 @@ function runBrowserBench() {
     <tbody>
       <tr><td>Fuerza bruta</td><td>${b[0].toFixed(3)}</td><td>${Math.round(b[1]).toLocaleString('es')}</td><td>100.0%</td><td>–</td></tr>
       <tr><td>VP-Tree propio</td><td>${v[0].toFixed(3)}</td><td>${Math.round(v[1]).toLocaleString('es')}</td><td>100.0%</td><td>rápido</td></tr>
+      <tr><td>MVP-Tree propio (2 pivotes)</td><td>${m[0].toFixed(3)}</td><td>${Math.round(m[1]).toLocaleString('es')}</td><td>${mvOk ? '100.0%' : 'revisar'}</td><td>rápido</td></tr>
       <tr><td>HNSW propio (ef=40)</td><td>${h[0].toFixed(3)}</td><td>${Math.round(h[1]).toLocaleString('es')}</td><td>${(rec * 100).toFixed(1)}%</td><td>${Math.round(hb)} ms</td></tr>
     </tbody>
   </table>`;
+
+  html += `<p class="note" style="margin:8px 0 3px"><b>BKT sobre cadenas Baja/Normal/Alta</b> (distancia Hamming, rango ≤ ${R} década). Distancias: <b>${Math.round(bd)}</b> de ${n.toLocaleString('es')} (${(100 * bd / Math.max(1, n)).toFixed(1)}%) · ${bms.toFixed(3)} ms · ${bOk ? 'idéntico a fuerza bruta' : 'revisar'}.</p>`;
 
   if (BENCH_DATA && BENCH_DATA.experimentos) {
     html += `<h3>Benchmark real Python (Puno 3D→18D y Escala Andes 1,000,000 vectores)</h3>`;
@@ -1051,7 +1116,6 @@ async function init() {
   setupMapEvents();
   setBasemap('osm');
 
-  // Poblar selector de distritos
   const pv = {};
   G.dist.forEach((d, i) => {
     d.id = i;
@@ -1063,7 +1127,6 @@ async function init() {
     ).join('')}</optgroup>`
   ).join('');
 
-  // Poblar selector de campañas (2026 + 1981..2025)
   const yrOpts = ['<option value="2026">2026 (en curso)</option>'];
   for (let y = 2025; y >= 1981; y--) {
     yrOpts.push(`<option value="${y}">${y}–${String(y + 1).slice(-2)}</option>`);
@@ -1074,11 +1137,14 @@ async function init() {
     try { const r = await fetch(url); return r.ok ? await r.json() : null; }
     catch { return null; }
   };
-  [UTIL_DATA, PRELIM_DATA, BENCH_DATA] = await Promise.all([
+  [UTIL_DATA, PRELIM_DATA, BENCH_DATA, VAL_DATA, REG_DATA] = await Promise.all([
     safeFetch('data/utilidad_puno.json'),
     safeFetch('data/prelim_vs_final.json'),
-    safeFetch('data/benchmark_campanas.json')
+    safeFetch('data/benchmark_campanas.json'),
+    safeFetch('data/validacion_honesta.json'),
+    safeFetch('data/registro_prospectivo_2026.json')
   ]);
+  renderValidacion();
 
   if (PRELIM_DATA && PRELIM_DATA.comparacion_puno_2026) {
     $('prelim-info').innerHTML = PRELIM_DATA.comparacion_puno_2026.map(x =>
@@ -1088,7 +1154,6 @@ async function init() {
     $('prelim-info').textContent = 'Disponible al ejecutar con servidor local o GitHub Pages.';
   }
 
-  // Eventos de cultivos, mapa y controles
   document.querySelectorAll('#crops .crop-btn').forEach(btn => {
     btn.onclick = () => setCrop(btn.dataset.crop);
   });
@@ -1106,7 +1171,6 @@ async function init() {
       const dataObj = activeDataObj();
       const max2026 = Math.max(3, (dataObj.isPointMode ? dataObj.rain_cur : dataObj.rain_2026).length);
       if (curYear === 2026 && targetCut > max2026) {
-        // Permite ver etapas futuras (floración/cosecha) usando la última campaña cerrada
         curYear = dataObj.years[dataObj.years.length - 1] || 2025;
       }
       curCut = targetCut;
@@ -1142,10 +1206,11 @@ async function init() {
   };
   $('base-osm').onclick = () => setBasemap('osm');
   $('base-sat').onclick = () => setBasemap('sat');
+  $('base-nasa').onclick = () => setBasemap('nasa');
   $('base-svg').onclick = () => setBasemap('svg');
 
   $('btn-bench').onclick = () => {
-    $('bo').textContent = 'Midiendo VP-Tree vs HNSW en tu navegador…';
+    $('bo').textContent = 'Midiendo VP-Tree, MVP-Tree, BKT y HNSW en tu navegador…';
     setTimeout(runBrowserBench, 25);
   };
   $('btn-dl').onclick = () => {
@@ -1157,7 +1222,8 @@ async function init() {
     a.click();
   };
 
-  await selectDistrict(OFFLINE_BLOCK.id);
+  const qd = parseInt(new URLSearchParams(location.search).get('d'), 10);
+  await selectDistrict(Number.isInteger(qd) && qd >= 0 && qd < G.dist.length ? qd : OFFLINE_BLOCK.id);
 }
 
 document.addEventListener('DOMContentLoaded', init);

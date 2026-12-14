@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Explorar · Campañas Gemelas Puno</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="css/sitio.css?v=10">
+  <link rel="stylesheet" href="css/estilo.css?v=6">
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body class="site">
+  <header class="pagehead">
+    <div class="cont">
+      <h1>Explora tu distrito o parcela exacta</h1>
+      <p>Elige tu cultivo, toca un distrito o activa <b>«📍 Tocar punto exacto»</b> sobre el mapa satelital para consultar tu zona con 45 años de historia y pronóstico de 7 días.</p>
+      <p>
+        <button type="button" class="printbtn" onclick="window.print()">🖨️ Guardar ficha en PDF</button>
+        <span id="src" class="srcb">Cargando datos de Puno…</span>
+      </p>
+    </div>
+  </header>
+
+  <section class="crop-bar" id="crops" aria-label="Elige tu cultivo">
+    <button type="button" class="crop-btn on" data-crop="papa">
+      <span class="crop-ico">🥔</span>
+      <span><b>Papa</b><small>Sensible a sequía y helada</small></span>
+    </button>
+    <button type="button" class="crop-btn" data-crop="quinua">
+      <span class="crop-ico">🌾</span>
+      <span><b>Quinua</b><small>Resiste algo más, cuida floración</small></span>
+    </button>
+    <button type="button" class="crop-btn" data-crop="avena">
+      <span class="crop-ico">🌿</span>
+      <span><b>Avena / Cebada</b><small>Forraje y grano andino</small></span>
+    </button>
+    <button type="button" class="crop-btn" data-crop="pastos">
+      <span class="crop-ico">🦙</span>
+      <span><b>Pastos / Alpacas</b><small>Bofedales y reserva de forraje</small></span>
+    </button>
+  </section>
+
+  <main>
+    <section class="pan" id="pick">
+      <h2>1. Elige tu zona, campaña y etapa del cultivo</h2>
+      <div id="today-banner" class="today-box"></div>
+      <div class="grid2">
+        <div>
+          <label for="sd">Distrito (o toca un punto exacto en el mapa)</label>
+          <select id="sd"></select>
+        </div>
+        <div>
+          <label for="sy">Campaña a revisar</label>
+          <select id="sy"></select>
+        </div>
+      </div>
+
+      <label>Etapa del cultivo (toca una etapa o mueve la fecha):</label>
+      <div class="stages" id="stages">
+        <button type="button" class="stage-btn" data-cut="6"><b>🌱 Siembra</b><small>Sep – Oct</small></button>
+        <button type="button" class="stage-btn on" data-cut="9"><b>🌿 Brotación</b><small>Nov – Dic</small></button>
+        <button type="button" class="stage-btn" data-cut="15"><b>🌼 Floración</b><small>Ene – Feb</small></button>
+        <button type="button" class="stage-btn" data-cut="21"><b>🧺 Cosecha</b><small>Marzo</small></button>
+      </div>
+
+      <label for="sc">¿Hasta qué fecha miramos la lluvia? <b id="cut-lbl" style="color:var(--amb)">Fines de noviembre</b></label>
+      <input type="range" id="sc" min="3" max="21" step="1" value="9">
+
+      <div class="chips" id="cases" aria-label="Ejemplos rápidos">
+        <button type="button" data-yr="2026" class="on">Campaña actual (2026)</button>
+        <button type="button" data-yr="1982">Año muy seco (1982–83)</button>
+        <button type="button" data-yr="1991">Sequía (1991–92)</button>
+        <button type="button" data-yr="2015">El Niño (2015–16)</button>
+        <button type="button" data-yr="2022">Año seco (2022–23)</button>
+      </div>
+    </section>
+
+    <section class="pan" id="kpi">
+      <h2>2. Resumen rápido de tu parcela</h2>
+      <div class="kpi-grid" id="kpi-grid"></div>
+      <div id="fc7-wrap" style="display:none">
+        <h3>Pronóstico próximos 7 días en este punto exacto</h3>
+        <div class="fc7" id="fc7-grid"></div>
+      </div>
+    </section>
+
+    <section class="pan" id="res">
+      <h2>3. ¿Qué nos enseña la historia para tu zona?</h2>
+      <div id="conf-box" class="conf-box">
+        <div class="conf-title">
+          <b id="conf-head">Revisando historial…</b>
+          <span id="conf-pill" class="pill">…</span>
+        </div>
+        <p id="conf-why" class="note"></p>
+        <div id="rules" class="rules"></div>
+        <div id="prob-wrap" style="margin-top:14px">
+          <h3>Probabilidad orientativa para los siguientes 2 meses</h3>
+          <div id="prob-bars" class="dist-grid"></div>
+          <p id="prob-raw" class="note"></p>
+          <p id="dry-summary" class="note"></p>
+        </div>
+        <p id="reg-note" class="note" style="display:none"></p>
+        <p id="honest-note" class="note"></p>
+        <div id="agro-guide" class="agro-box"></div>
+      </div>
+    </section>
+
+    <section class="pan" id="mp">
+      <div class="bar">
+        <div>
+          <b id="mn">Puno</b>
+          <span id="ms"></span>
+        </div>
+        <div class="zb" id="svg-zb">
+          <button type="button" id="zi" aria-label="Acercar">+</button>
+          <button type="button" id="zo" aria-label="Alejar">−</button>
+          <button type="button" id="zr" aria-label="Ver todo" title="Ver todo">⌂</button>
+        </div>
+      </div>
+
+      <div class="chips" style="margin:0 0 6px">
+        <button type="button" id="src-dist" class="grn on">🗺️ Ver por distrito</button>
+        <button type="button" id="src-point" class="grn">📍 Tocar punto exacto (API en vivo)</button>
+        <button type="button" id="btn-gps" class="sec">📡 Usar mi GPS</button>
+      </div>
+      <div class="chips" style="margin:0 0 6px">
+        <button type="button" id="mode-util" class="sec on">Dónde hubo señal en la historia</button>
+        <button type="button" id="mode-2026" class="sec">Cómo está 2026 hoy</button>
+      </div>
+      <div class="chips" style="margin:0 0 8px">
+        <button type="button" id="base-osm" class="on">🗺️ Mapa real</button>
+        <button type="button" id="base-sat">🛰️ Satélite</button>
+        <button type="button" id="base-nasa">☁️ NASA hoy (nubes)</button>
+        <button type="button" id="base-svg">📐 Simple (offline)</button>
+      </div>
+
+      <div class="wrap">
+        <div id="lmap" style="display:none;width:100%;height:500px;max-height:72vh"></div>
+        <svg id="map" role="img" aria-label="Mapa de los 109 distritos de Puno"></svg>
+        <div id="tip"></div>
+      </div>
+
+      <div id="point-status" class="point-banner" style="display:none"></div>
+      <div class="rl" id="map-leg"></div>
+      <div class="leg">
+        <span style="--c:#9a8a76">Provincias</span>
+        <span style="--c:#3d342c">Distritos (109)</span>
+        <span style="--c:var(--tq)">Lago Titicaca</span>
+      </div>
+      <p class="note">Toca un distrito o activa <b>«📍 Tocar punto exacto»</b> y haz clic sobre tu comunidad o parcela para consultar ese punto específico vía API.</p>
+    </section>
+
+    <section class="pan" id="chrt">
+      <h2>4. Lluvia por tramos de 10 días (septiembre a mayo)</h2>
+      <svg id="chart-dek" class="svg-chart" role="img" aria-label="Gráfico de lluvia por tramos de 10 días"></svg>
+      <div class="leg" style="margin-top:8px">
+        <span style="--c:var(--amb)">Campaña elegida (barras)</span>
+        <span style="--c:var(--bone)">Promedio normal (línea blanca)</span>
+        <span style="--c:var(--tq)">Año parecido #1</span>
+        <span style="--c:var(--grn)">Año parecido #2</span>
+        <span style="--c:var(--ter)">Año parecido #3</span>
+      </div>
+    </section>
+
+    <section class="pan" id="twn">
+      <h2>5. Los años pasados que más se parecen</h2>
+      <table>
+        <thead>
+          <tr><th>Campaña</th><th>Clima del año</th><th>Parecido</th><th>Cómo siguió</th><th>Pausa seca</th></tr>
+        </thead>
+        <tbody id="tw"></tbody>
+      </table>
+      <p class="note" id="base-note"></p>
+    </section>
+
+    <section class="pan" id="zona-sec">
+      <h2>Tu zona en detalle</h2>
+      <div id="zona"></div>
+      <h3 class="hh">Distritos hermanos</h3>
+      <div id="herm"></div>
+    </section>
+
+    <details class="pan" id="tech">
+      <summary>Para técnicos e investigadores (métricas, VP-Tree / MVP-Tree / BKT / HNSW y datos)</summary>
+      <div id="tech-rules-detail" class="note" style="margin-bottom:10px"></div>
+      <div class="met">
+        <div><b id="mb">–</b><span>vectores administrados</span></div>
+        <div><b id="mv">–</b><span>distancias, VP-Tree</span></div>
+        <div><b id="mt">–</b><span>ms en navegador</span></div>
+      </div>
+      <p class="note" id="tech-info"></p>
+      <div id="tech-val"></div>
+
+      <div class="chips">
+        <button type="button" id="btn-bench">Medir VP-Tree, MVP-Tree, BKT y HNSW aquí</button>
+        <button type="button" id="btn-dl" class="sec">Descargar datos (JSON)</button>
+      </div>
+      <div id="bo" style="margin-top:10px"></div>
+
+      <h3>Control de calidad: datos preliminares vs. finales en Puno (2026)</h3>
+      <div id="prelim-info" class="note">Cargando…</div>
+    </details>
+  </main>
+
+  <script src="js/sitio.js?v=6"></script>
+  <script type="module" src="js/app.js?v=14"></script>
+</body>
+</html>

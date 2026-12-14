@@ -1,0 +1,3060 @@
+{
+ "creado": "2026-12-14",
+ "corte": "fin de noviembre de 2026 (9 décadas)",
+ "evaluar_con": "décadas 2026.12.1 a 2027.01.3 de CHIRPS (final)",
+ "sha256": "8757ecc1a4e61bcc92ecd78e7afd35d80a5d1653e949f399d8c44a396c50481f",
+ "distritos": [
+  {
+   "id": 0,
+   "distrito": "Capazo",
+   "provincia": "El Collao",
+   "gemelas": [
+    2013,
+    2018,
+    1982,
+    1990,
+    1991
+   ],
+   "p_gemelas": [
+    0.358,
+    0.247,
+    0.394
+   ],
+   "tasa_base": [
+    0.34,
+    0.319,
+    0.341
+   ],
+   "p_publicada": [
+    0.345,
+    0.301,
+    0.354
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 1,
+   "distrito": "Pisacoma",
+   "provincia": "Chucuito",
+   "gemelas": [
+    2013,
+    2008,
+    1990,
+    1994,
+    2012
+   ],
+   "p_gemelas": [
+    0.276,
+    0.313,
+    0.411
+   ],
+   "tasa_base": [
+    0.338,
+    0.321,
+    0.342
+   ],
+   "p_publicada": [
+    0.323,
+    0.319,
+    0.359
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 2,
+   "distrito": "Kelluyo",
+   "provincia": "Chucuito",
+   "gemelas": [
+    2013,
+    2008,
+    1990,
+    1994,
+    2006
+   ],
+   "p_gemelas": [
+    0.229,
+    0.382,
+    0.389
+   ],
+   "tasa_base": [
+    0.342,
+    0.315,
+    0.343
+   ],
+   "p_publicada": [
+    0.314,
+    0.332,
+    0.355
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 3,
+   "distrito": "Desaguadero",
+   "provincia": "Chucuito",
+   "gemelas": [
+    2013,
+    1990,
+    2008,
+    2006,
+    2002
+   ],
+   "p_gemelas": [
+    0.231,
+    0.317,
+    0.453
+   ],
+   "tasa_base": [
+    0.333,
+    0.33,
+    0.337
+   ],
+   "p_publicada": [
+    0.307,
+    0.327,
+    0.366
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 4,
+   "distrito": "Santa Rosa",
+   "provincia": "El Collao",
+   "gemelas": [
+    2013,
+    1990,
+    2008,
+    1991,
+    2006
+   ],
+   "p_gemelas": [
+    0.522,
+    0.206,
+    0.272
+   ],
+   "tasa_base": [
+    0.34,
+    0.321,
+    0.338
+   ],
+   "p_publicada": [
+    0.386,
+    0.292,
+    0.322
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 5,
+   "distrito": "Huacullani",
+   "provincia": "Chucuito",
+   "gemelas": [
+    2013,
+    2011,
+    2008,
+    2012,
+    1990
+   ],
+   "p_gemelas": [
+    0.231,
+    0.456,
+    0.313
+   ],
+   "tasa_base": [
+    0.339,
+    0.318,
+    0.343
+   ],
+   "p_publicada": [
+    0.312,
+    0.353,
+    0.335
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 6,
+   "distrito": "Conduriri",
+   "provincia": "El Collao",
+   "gemelas": [
+    2013,
+    2012,
+    1998,
+    1990,
+    2002
+   ],
+   "p_gemelas": [
+    0.296,
+    0.2,
+    0.504
+   ],
+   "tasa_base": [
+    0.34,
+    0.319,
+    0.341
+   ],
+   "p_publicada": [
+    0.329,
+    0.289,
+    0.382
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 7,
+   "distrito": "Zepita",
+   "provincia": "Chucuito",
+   "gemelas": [
+    2013,
+    2008,
+    1990,
+    2002,
+    1991
+   ],
+   "p_gemelas": [
+    0.067,
+    0.442,
+    0.491
+   ],
+   "tasa_base": [
+    0.343,
+    0.316,
+    0.341
+   ],
+   "p_publicada": [
+    0.274,
+    0.347,
+    0.379
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 8,
+   "distrito": "Copani",
+   "provincia": "Yunguyo",
+   "gemelas": [
+    2013,
+    2002,
+    2008,
+    1984,
+    2012
+   ],
+   "p_gemelas": [
+    0.165,
+    0.556,
+    0.279
+   ],
+   "tasa_base": [
+    0.333,
+    0.333,
+    0.333
+   ],
+   "p_publicada": [
+    0.291,
+    0.389,
+    0.319
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 9,
+   "distrito": "Cuturapi",
+   "provincia": "Yunguyo",
+   "gemelas": [
+    2012,
+    2013,
+    2002,
+    2011,
+    2008
+   ],
+   "p_gemelas": [
+    0.2,
+    0.57,
+    0.23
+   ],
+   "tasa_base": [
+    0.333,
+    0.333,
+    0.333
+   ],
+   "p_publicada": [
+    0.3,
+    0.392,
+    0.307
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 10,
+   "distrito": "Pomata",
+   "provincia": "Chucuito",
+   "gemelas": [
+    2011,
+    2012,
+    2013,
+    1991,
+    1994
+   ],
+   "p_gemelas": [
+    0.211,
+    0.52,
+    0.269
+   ],
+   "tasa_base": [
+    0.344,
+    0.314,
+    0.342
+   ],
+   "p_publicada": [
+    0.311,
+    0.365,
+    0.324
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 11,
+   "distrito": "Anapia",
+   "provincia": "Yunguyo",
+   "gemelas": [
+    1984,
+    1996,
+    2002,
+    2008,
+    1981
+   ],
+   "p_gemelas": [
+    0.223,
+    0.501,
+    0.276
+   ],
+   "tasa_base": [
+    0.339,
+    0.317,
+    0.344
+   ],
+   "p_publicada": [
+    0.31,
+    0.363,
+    0.327
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 12,
+   "distrito": "Unicachi",
+   "provincia": "Yunguyo",
+   "gemelas": [
+    2002,
+    1984,
+    2008,
+    1996,
+    1991
+   ],
+   "p_gemelas": [
+    0.326,
+    0.363,
+    0.311
+   ],
+   "tasa_base": [
+    0.333,
+    0.333,
+    0.333
+   ],
+   "p_publicada": [
+    0.331,
+    0.341,
+    0.328
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 13,
+   "distrito": "Yunguyo",
+   "provincia": "Yunguyo",
+   "gemelas": [
+    2012,
+    2002,
+    2015,
+    2013,
+    2011
+   ],
+   "p_gemelas": [
+    0.216,
+    0.511,
+    0.273
+   ],
+   "tasa_base": [
+    0.343,
+    0.321,
+    0.337
+   ],
+   "p_publicada": [
+    0.311,
+    0.368,
+    0.321
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 14,
+   "distrito": "Ollaraya",
+   "provincia": "Yunguyo",
+   "gemelas": [
+    2002,
+    1984,
+    2008,
+    1996,
+    1991
+   ],
+   "p_gemelas": [
+    0.326,
+    0.363,
+    0.311
+   ],
+   "tasa_base": [
+    0.333,
+    0.333,
+    0.333
+   ],
+   "p_publicada": [
+    0.331,
+    0.341,
+    0.328
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 15,
+   "distrito": "Tinicachi",
+   "provincia": "Yunguyo",
+   "gemelas": [
+    2002,
+    1984,
+    2008,
+    1996,
+    1991
+   ],
+   "p_gemelas": [
+    0.326,
+    0.363,
+    0.311
+   ],
+   "tasa_base": [
+    0.333,
+    0.333,
+    0.333
+   ],
+   "p_publicada": [
+    0.331,
+    0.341,
+    0.328
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 16,
+   "distrito": "Juli",
+   "provincia": "Chucuito",
+   "gemelas": [
+    2011,
+    2013,
+    1991,
+    2012,
+    1998
+   ],
+   "p_gemelas": [
+    0.149,
+    0.511,
+    0.34
+   ],
+   "tasa_base": [
+    0.34,
+    0.32,
+    0.34
+   ],
+   "p_publicada": [
+    0.292,
+    0.368,
+    0.34
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 17,
+   "distrito": "Pilcuyo",
+   "provincia": "El Collao",
+   "gemelas": [
+    2012,
+    2011,
+    1994,
+    1990,
+    2023
+   ],
+   "p_gemelas": [
+    0.245,
+    0.528,
+    0.227
+   ],
+   "tasa_base": [
+    0.347,
+    0.316,
+    0.338
+   ],
+   "p_publicada": [
+    0.322,
+    0.369,
+    0.31
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 18,
+   "distrito": "San Antonio",
+   "provincia": "Puno",
+   "gemelas": [
+    2013,
+    2012,
+    1994,
+    1989,
+    2008
+   ],
+   "p_gemelas": [
+    0.322,
+    0.195,
+    0.483
+   ],
+   "tasa_base": [
+    0.343,
+    0.322,
+    0.335
+   ],
+   "p_publicada": [
+    0.338,
+    0.29,
+    0.372
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 19,
+   "distrito": "Pichacani",
+   "provincia": "Puno",
+   "gemelas": [
+    2013,
+    2006,
+    2008,
+    1994,
+    2012
+   ],
+   "p_gemelas": [
+    0.248,
+    0.358,
+    0.394
+   ],
+   "tasa_base": [
+    0.339,
+    0.321,
+    0.34
+   ],
+   "p_publicada": [
+    0.316,
+    0.33,
+    0.354
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 20,
+   "distrito": "Ilave",
+   "provincia": "El Collao",
+   "gemelas": [
+    1991,
+    2013,
+    1988,
+    1994,
+    2011
+   ],
+   "p_gemelas": [
+    0.37,
+    0.342,
+    0.287
+   ],
+   "tasa_base": [
+    0.342,
+    0.314,
+    0.344
+   ],
+   "p_publicada": [
+    0.349,
+    0.321,
+    0.33
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 21,
+   "distrito": "Chucuito",
+   "provincia": "Puno",
+   "gemelas": [
+    2012,
+    1981,
+    2011,
+    1991,
+    2023
+   ],
+   "p_gemelas": [
+    0.238,
+    0.468,
+    0.294
+   ],
+   "tasa_base": [
+    0.333,
+    0.319,
+    0.348
+   ],
+   "p_publicada": [
+    0.309,
+    0.356,
+    0.335
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 22,
+   "distrito": "Plateria",
+   "provincia": "Puno",
+   "gemelas": [
+    2012,
+    2011,
+    1994,
+    2013,
+    1991
+   ],
+   "p_gemelas": [
+    0.192,
+    0.49,
+    0.318
+   ],
+   "tasa_base": [
+    0.343,
+    0.309,
+    0.348
+   ],
+   "p_publicada": [
+    0.305,
+    0.354,
+    0.34
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 23,
+   "distrito": "Puno",
+   "provincia": "Puno",
+   "gemelas": [
+    2012,
+    1981,
+    1991,
+    2011,
+    1994
+   ],
+   "p_gemelas": [
+    0.252,
+    0.492,
+    0.256
+   ],
+   "tasa_base": [
+    0.338,
+    0.321,
+    0.341
+   ],
+   "p_publicada": [
+    0.317,
+    0.364,
+    0.32
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 24,
+   "distrito": "Tiquillaca",
+   "provincia": "Puno",
+   "gemelas": [
+    1994,
+    2012,
+    2001,
+    1989,
+    2011
+   ],
+   "p_gemelas": [
+    0.042,
+    0.615,
+    0.343
+   ],
+   "tasa_base": [
+    0.34,
+    0.316,
+    0.344
+   ],
+   "p_publicada": [
+    0.266,
+    0.391,
+    0.344
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 25,
+   "distrito": "Mañazo",
+   "provincia": "Puno",
+   "gemelas": [
+    1994,
+    2013,
+    2012,
+    1989,
+    2001
+   ],
+   "p_gemelas": [
+    0.22,
+    0.337,
+    0.443
+   ],
+   "tasa_base": [
+    0.337,
+    0.322,
+    0.341
+   ],
+   "p_publicada": [
+    0.308,
+    0.326,
+    0.367
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 26,
+   "distrito": "Vilque",
+   "provincia": "Puno",
+   "gemelas": [
+    1994,
+    2012,
+    2011,
+    1991,
+    2023
+   ],
+   "p_gemelas": [
+    0.337,
+    0.37,
+    0.293
+   ],
+   "tasa_base": [
+    0.341,
+    0.319,
+    0.341
+   ],
+   "p_publicada": [
+    0.34,
+    0.332,
+    0.329
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 27,
+   "distrito": "Paucarcolla",
+   "provincia": "Puno",
+   "gemelas": [
+    1991,
+    1994,
+    2012,
+    1981,
+    1998
+   ],
+   "p_gemelas": [
+    0.186,
+    0.578,
+    0.236
+   ],
+   "tasa_base": [
+    0.339,
+    0.328,
+    0.333
+   ],
+   "p_publicada": [
+    0.301,
+    0.391,
+    0.309
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 28,
+   "distrito": "Cabanillas",
+   "provincia": "San Román",
+   "gemelas": [
+    2013,
+    2008,
+    1991,
+    1989,
+    2006
+   ],
+   "p_gemelas": [
+    0.388,
+    0.248,
+    0.364
+   ],
+   "tasa_base": [
+    0.341,
+    0.319,
+    0.34
+   ],
+   "p_publicada": [
+    0.353,
+    0.301,
+    0.346
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 29,
+   "distrito": "Atuncolla",
+   "provincia": "Puno",
+   "gemelas": [
+    2023,
+    1994,
+    1991,
+    1998,
+    2012
+   ],
+   "p_gemelas": [
+    0.318,
+    0.538,
+    0.144
+   ],
+   "tasa_base": [
+    0.341,
+    0.315,
+    0.344
+   ],
+   "p_publicada": [
+    0.335,
+    0.371,
+    0.294
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 30,
+   "distrito": "Coata",
+   "provincia": "Puno",
+   "gemelas": [
+    1994,
+    1991,
+    2012,
+    2023,
+    1998
+   ],
+   "p_gemelas": [
+    0.352,
+    0.481,
+    0.167
+   ],
+   "tasa_base": [
+    0.341,
+    0.311,
+    0.348
+   ],
+   "p_publicada": [
+    0.344,
+    0.353,
+    0.303
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 31,
+   "distrito": "Huata",
+   "provincia": "Puno",
+   "gemelas": [
+    1994,
+    2012,
+    1991,
+    2011,
+    1998
+   ],
+   "p_gemelas": [
+    0.314,
+    0.536,
+    0.15
+   ],
+   "tasa_base": [
+    0.347,
+    0.32,
+    0.333
+   ],
+   "p_publicada": [
+    0.339,
+    0.374,
+    0.287
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 32,
+   "distrito": "Cabana",
+   "provincia": "San Román",
+   "gemelas": [
+    2023,
+    1998,
+    1994,
+    1991,
+    2011
+   ],
+   "p_gemelas": [
+    0.152,
+    0.614,
+    0.234
+   ],
+   "tasa_base": [
+    0.336,
+    0.325,
+    0.339
+   ],
+   "p_publicada": [
+    0.29,
+    0.397,
+    0.313
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 33,
+   "distrito": "Capachica",
+   "provincia": "Puno",
+   "gemelas": [
+    1994,
+    2012,
+    1998,
+    1991,
+    1989
+   ],
+   "p_gemelas": [
+    0.242,
+    0.604,
+    0.154
+   ],
+   "tasa_base": [
+    0.347,
+    0.311,
+    0.342
+   ],
+   "p_publicada": [
+    0.321,
+    0.384,
+    0.295
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 34,
+   "distrito": "Cabanilla",
+   "provincia": "Lampa",
+   "gemelas": [
+    2011,
+    2012,
+    1998,
+    1994,
+    1991
+   ],
+   "p_gemelas": [
+    0.315,
+    0.483,
+    0.202
+   ],
+   "tasa_base": [
+    0.337,
+    0.328,
+    0.335
+   ],
+   "p_publicada": [
+    0.331,
+    0.367,
+    0.302
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 35,
+   "distrito": "Tilali",
+   "provincia": "Moho",
+   "gemelas": [
+    1981,
+    2006,
+    1988,
+    2015,
+    2003
+   ],
+   "p_gemelas": [
+    0.246,
+    0.309,
+    0.446
+   ],
+   "tasa_base": [
+    0.333,
+    0.333,
+    0.333
+   ],
+   "p_publicada": [
+    0.311,
+    0.327,
+    0.361
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 36,
+   "distrito": "Caracoto",
+   "provincia": "San Román",
+   "gemelas": [
+    1994,
+    1991,
+    2012,
+    2011,
+    1989
+   ],
+   "p_gemelas": [
+    0.218,
+    0.523,
+    0.259
+   ],
+   "tasa_base": [
+    0.342,
+    0.32,
+    0.338
+   ],
+   "p_publicada": [
+    0.311,
+    0.371,
+    0.318
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 37,
+   "distrito": "Conima",
+   "provincia": "Moho",
+   "gemelas": [
+    2006,
+    1981,
+    2015,
+    2012,
+    2003
+   ],
+   "p_gemelas": [
+    0.363,
+    0.248,
+    0.389
+   ],
+   "tasa_base": [
+    0.348,
+    0.319,
+    0.333
+   ],
+   "p_publicada": [
+    0.352,
+    0.301,
+    0.347
+   ],
+   "pasa_control": true
+  },
+  {
+   "id": 38,
+   "distrito": "Pusi",
+   "provincia": "Huancané",
+   "gemelas": [
+    1991,
+    1994,
+    2001,
+    1988,
+    2012
+   ],
+   "p_gemelas": [
+    0.445,
+    0.295,
+    0.26
+   ],
+   "tasa_base": [
+    0.339,
+    0.317,
+    0.344
+   ],
+   "p_publicada": [
+    0.366,
+    0.311,
+    0.323
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 39,
+   "distrito": "Santa Lucia",
+   "provincia": "Lampa",
+   "gemelas": [
+    2023,
+    1981,
+    2013,
+    1998,
+    2007
+   ],
+   "p_gemelas": [
+    0.251,
+    0.458,
+    0.291
+   ],
+   "tasa_base": [
+    0.343,
+    0.319,
+    0.338
+   ],
+   "p_publicada": [
+    0.32,
+    0.354,
+    0.326
+   ],
+   "pasa_control": true
+  },
+  {
+   "id": 40,
+   "distrito": "Juliaca",
+   "provincia": "San Román",
+   "gemelas": [
+    1991,
+    1994,
+    2012,
+    2011,
+    2001
+   ],
+   "p_gemelas": [
+    0.47,
+    0.416,
+    0.115
+   ],
+   "tasa_base": [
+    0.344,
+    0.319,
+    0.337
+   ],
+   "p_publicada": [
+    0.375,
+    0.343,
+    0.281
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 41,
+   "distrito": "Paratia",
+   "provincia": "Lampa",
+   "gemelas": [
+    1981,
+    2013,
+    2011,
+    1998,
+    2023
+   ],
+   "p_gemelas": [
+    0.201,
+    0.51,
+    0.289
+   ],
+   "tasa_base": [
+    0.338,
+    0.323,
+    0.339
+   ],
+   "p_publicada": [
+    0.304,
+    0.37,
+    0.326
+   ],
+   "pasa_control": true
+  },
+  {
+   "id": 42,
+   "distrito": "Calapuja",
+   "provincia": "Lampa",
+   "gemelas": [
+    1991,
+    1994,
+    2012,
+    2003,
+    1989
+   ],
+   "p_gemelas": [
+    0.525,
+    0.216,
+    0.259
+   ],
+   "tasa_base": [
+    0.341,
+    0.326,
+    0.333
+   ],
+   "p_publicada": [
+    0.387,
+    0.298,
+    0.314
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 43,
+   "distrito": "Taraco",
+   "provincia": "Huancané",
+   "gemelas": [
+    1994,
+    1991,
+    2003,
+    1989,
+    2012
+   ],
+   "p_gemelas": [
+    0.428,
+    0.362,
+    0.209
+   ],
+   "tasa_base": [
+    0.34,
+    0.324,
+    0.337
+   ],
+   "p_publicada": [
+    0.362,
+    0.334,
+    0.305
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 44,
+   "distrito": "Moho",
+   "provincia": "Moho",
+   "gemelas": [
+    2015,
+    1989,
+    1981,
+    2025,
+    2006
+   ],
+   "p_gemelas": [
+    0.362,
+    0.258,
+    0.38
+   ],
+   "tasa_base": [
+    0.339,
+    0.32,
+    0.341
+   ],
+   "p_publicada": [
+    0.345,
+    0.304,
+    0.351
+   ],
+   "pasa_control": true
+  },
+  {
+   "id": 45,
+   "distrito": "Caminaca",
+   "provincia": "Azángaro",
+   "gemelas": [
+    1991,
+    1989,
+    2023,
+    2012,
+    2015
+   ],
+   "p_gemelas": [
+    0.389,
+    0.363,
+    0.248
+   ],
+   "tasa_base": [
+    0.339,
+    0.322,
+    0.339
+   ],
+   "p_publicada": [
+    0.351,
+    0.332,
+    0.316
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 46,
+   "distrito": "Palca",
+   "provincia": "Lampa",
+   "gemelas": [
+    2011,
+    2013,
+    1998,
+    2012,
+    2003
+   ],
+   "p_gemelas": [
+    0.328,
+    0.366,
+    0.306
+   ],
+   "tasa_base": [
+    0.349,
+    0.31,
+    0.341
+   ],
+   "p_publicada": [
+    0.344,
+    0.324,
+    0.332
+   ],
+   "pasa_control": true
+  },
+  {
+   "id": 47,
+   "distrito": "Saman",
+   "provincia": "Azángaro",
+   "gemelas": [
+    1991,
+    1994,
+    1989,
+    2001,
+    2012
+   ],
+   "p_gemelas": [
+    0.55,
+    0.294,
+    0.156
+   ],
+   "tasa_base": [
+    0.34,
+    0.324,
+    0.337
+   ],
+   "p_publicada": [
+    0.393,
+    0.316,
+    0.292
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 48,
+   "distrito": "Lampa",
+   "provincia": "Lampa",
+   "gemelas": [
+    1994,
+    2012,
+    2011,
+    1991,
+    2003
+   ],
+   "p_gemelas": [
+    0.242,
+    0.557,
+    0.201
+   ],
+   "tasa_base": [
+    0.347,
+    0.314,
+    0.339
+   ],
+   "p_publicada": [
+    0.321,
+    0.375,
+    0.304
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 49,
+   "distrito": "Nicasio",
+   "provincia": "Lampa",
+   "gemelas": [
+    1994,
+    2012,
+    1991,
+    2003,
+    2023
+   ],
+   "p_gemelas": [
+    0.231,
+    0.491,
+    0.278
+   ],
+   "tasa_base": [
+    0.339,
+    0.317,
+    0.344
+   ],
+   "p_publicada": [
+    0.312,
+    0.36,
+    0.328
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 50,
+   "distrito": "Huayrapata",
+   "provincia": "Moho",
+   "gemelas": [
+    1981,
+    2015,
+    1989,
+    2003,
+    2012
+   ],
+   "p_gemelas": [
+    0.377,
+    0.217,
+    0.406
+   ],
+   "tasa_base": [
+    0.339,
+    0.321,
+    0.339
+   ],
+   "p_publicada": [
+    0.349,
+    0.295,
+    0.356
+   ],
+   "pasa_control": true
+  },
+  {
+   "id": 51,
+   "distrito": "Achaya",
+   "provincia": "Azángaro",
+   "gemelas": [
+    1991,
+    2012,
+    1994,
+    2003,
+    1989
+   ],
+   "p_gemelas": [
+    0.401,
+    0.331,
+    0.268
+   ],
+   "tasa_base": [
+    0.344,
+    0.322,
+    0.333
+   ],
+   "p_publicada": [
+    0.358,
+    0.324,
+    0.317
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 52,
+   "distrito": "Rosaspata",
+   "provincia": "Huancané",
+   "gemelas": [
+    1989,
+    2015,
+    1991,
+    1981,
+    2025
+   ],
+   "p_gemelas": [
+    0.49,
+    0.151,
+    0.359
+   ],
+   "tasa_base": [
+    0.341,
+    0.311,
+    0.348
+   ],
+   "p_publicada": [
+    0.378,
+    0.271,
+    0.351
+   ],
+   "pasa_control": true
+  },
+  {
+   "id": 53,
+   "distrito": "Vilavila",
+   "provincia": "Lampa",
+   "gemelas": [
+    2011,
+    1994,
+    1998,
+    1992,
+    2010
+   ],
+   "p_gemelas": [
+    0.245,
+    0.37,
+    0.384
+   ],
+   "tasa_base": [
+    0.337,
+    0.326,
+    0.337
+   ],
+   "p_publicada": [
+    0.314,
+    0.337,
+    0.349
+   ],
+   "pasa_control": true
+  },
+  {
+   "id": 54,
+   "distrito": "Huancané",
+   "provincia": "Huancané",
+   "gemelas": [
+    1991,
+    1989,
+    1996,
+    2015,
+    2003
+   ],
+   "p_gemelas": [
+    0.291,
+    0.356,
+    0.353
+   ],
+   "tasa_base": [
+    0.337,
+    0.328,
+    0.335
+   ],
+   "p_publicada": [
+    0.326,
+    0.335,
+    0.339
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 55,
+   "distrito": "Vilque Chico",
+   "provincia": "Huancané",
+   "gemelas": [
+    2015,
+    1989,
+    2006,
+    1981,
+    1996
+   ],
+   "p_gemelas": [
+    0.328,
+    0.297,
+    0.375
+   ],
+   "tasa_base": [
+    0.34,
+    0.32,
+    0.341
+   ],
+   "p_publicada": [
+    0.337,
+    0.314,
+    0.35
+   ],
+   "pasa_control": true
+  },
+  {
+   "id": 56,
+   "distrito": "Chupa",
+   "provincia": "Azángaro",
+   "gemelas": [
+    1991,
+    1996,
+    2023,
+    1989,
+    2015
+   ],
+   "p_gemelas": [
+    0.498,
+    0.245,
+    0.258
+   ],
+   "tasa_base": [
+    0.344,
+    0.311,
+    0.344
+   ],
+   "p_publicada": [
+    0.382,
+    0.294,
+    0.322
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 57,
+   "distrito": "Ocuviri",
+   "provincia": "Lampa",
+   "gemelas": [
+    2023,
+    2011,
+    2010,
+    2012,
+    2007
+   ],
+   "p_gemelas": [
+    0.324,
+    0.393,
+    0.283
+   ],
+   "tasa_base": [
+    0.342,
+    0.319,
+    0.339
+   ],
+   "p_publicada": [
+    0.338,
+    0.337,
+    0.325
+   ],
+   "pasa_control": true
+  },
+  {
+   "id": 58,
+   "distrito": "Santiago de Pupuja",
+   "provincia": "Azángaro",
+   "gemelas": [
+    1994,
+    2012,
+    2003,
+    1991,
+    1989
+   ],
+   "p_gemelas": [
+    0.428,
+    0.382,
+    0.19
+   ],
+   "tasa_base": [
+    0.342,
+    0.322,
+    0.336
+   ],
+   "p_publicada": [
+    0.363,
+    0.337,
+    0.299
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 59,
+   "distrito": "Jose Domingo Choquehuanca",
+   "provincia": "Azángaro",
+   "gemelas": [
+    1995,
+    1994,
+    2003,
+    1998,
+    1991
+   ],
+   "p_gemelas": [
+    0.52,
+    0.238,
+    0.241
+   ],
+   "tasa_base": [
+    0.333,
+    0.311,
+    0.356
+   ],
+   "p_publicada": [
+    0.38,
+    0.293,
+    0.327
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 60,
+   "distrito": "Huatasani",
+   "provincia": "Huancané",
+   "gemelas": [
+    1991,
+    1995,
+    1989,
+    2023,
+    1983
+   ],
+   "p_gemelas": [
+    0.318,
+    0.266,
+    0.416
+   ],
+   "tasa_base": [
+    0.356,
+    0.306,
+    0.339
+   ],
+   "p_publicada": [
+    0.347,
+    0.296,
+    0.358
+   ],
+   "pasa_control": true
+  },
+  {
+   "id": 61,
+   "distrito": "Arapa",
+   "provincia": "Azángaro",
+   "gemelas": [
+    2003,
+    1994,
+    1989,
+    1991,
+    1992
+   ],
+   "p_gemelas": [
+    0.482,
+    0.09,
+    0.428
+   ],
+   "tasa_base": [
+    0.339,
+    0.322,
+    0.339
+   ],
+   "p_publicada": [
+    0.375,
+    0.264,
+    0.361
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 62,
+   "distrito": "San Juan de Salinas",
+   "provincia": "Azángaro",
+   "gemelas": [
+    1994,
+    2003,
+    1989,
+    1991,
+    2012
+   ],
+   "p_gemelas": [
+    0.46,
+    0.225,
+    0.314
+   ],
+   "tasa_base": [
+    0.333,
+    0.333,
+    0.333
+   ],
+   "p_publicada": [
+    0.365,
+    0.306,
+    0.328
+   ],
+   "pasa_control": true
+  },
+  {
+   "id": 63,
+   "distrito": "Pedro Vilca Apaza",
+   "provincia": "San Antonio de Putina",
+   "gemelas": [
+    2023,
+    2007,
+    1995,
+    1982,
+    1991
+   ],
+   "p_gemelas": [
+    0.523,
+    0.216,
+    0.261
+   ],
+   "tasa_base": [
+    0.338,
+    0.324,
+    0.338
+   ],
+   "p_publicada": [
+    0.384,
+    0.297,
+    0.319
+   ],
+   "pasa_control": true
+  },
+  {
+   "id": 64,
+   "distrito": "Inchupalla",
+   "provincia": "Huancané",
+   "gemelas": [
+    2023,
+    1989,
+    1991,
+    1982,
+    1981
+   ],
+   "p_gemelas": [
+    0.449,
+    0.26,
+    0.291
+   ],
+   "tasa_base": [
+    0.343,
+    0.319,
+    0.338
+   ],
+   "p_publicada": [
+    0.369,
+    0.304,
+    0.326
+   ],
+   "pasa_control": true
+  },
+  {
+   "id": 65,
+   "distrito": "Pucara",
+   "provincia": "Lampa",
+   "gemelas": [
+    1995,
+    1998,
+    1992,
+    1994,
+    2003
+   ],
+   "p_gemelas": [
+    0.361,
+    0.356,
+    0.283
+   ],
+   "tasa_base": [
+    0.34,
+    0.321,
+    0.34
+   ],
+   "p_publicada": [
+    0.345,
+    0.33,
+    0.326
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 66,
+   "distrito": "Llalli",
+   "provincia": "Melgar",
+   "gemelas": [
+    2023,
+    1998,
+    2024,
+    2007,
+    1991
+   ],
+   "p_gemelas": [
+    0.195,
+    0.614,
+    0.191
+   ],
+   "tasa_base": [
+    0.337,
+    0.321,
+    0.343
+   ],
+   "p_publicada": [
+    0.302,
+    0.394,
+    0.305
+   ],
+   "pasa_control": true
+  },
+  {
+   "id": 67,
+   "distrito": "Tirapata",
+   "provincia": "Azángaro",
+   "gemelas": [
+    1995,
+    1998,
+    2003,
+    1992,
+    1994
+   ],
+   "p_gemelas": [
+    0.25,
+    0.494,
+    0.255
+   ],
+   "tasa_base": [
+    0.349,
+    0.311,
+    0.34
+   ],
+   "p_publicada": [
+    0.324,
+    0.357,
+    0.319
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 68,
+   "distrito": "Cupi",
+   "provincia": "Melgar",
+   "gemelas": [
+    2023,
+    1991,
+    2012,
+    1998,
+    2015
+   ],
+   "p_gemelas": [
+    0.325,
+    0.553,
+    0.122
+   ],
+   "tasa_base": [
+    0.347,
+    0.311,
+    0.342
+   ],
+   "p_publicada": [
+    0.342,
+    0.371,
+    0.287
+   ],
+   "pasa_control": true
+  },
+  {
+   "id": 69,
+   "distrito": "Cojata",
+   "provincia": "Huancané",
+   "gemelas": [
+    1989,
+    2023,
+    2025,
+    1981,
+    2012
+   ],
+   "p_gemelas": [
+    0.474,
+    0.237,
+    0.29
+   ],
+   "tasa_base": [
+    0.339,
+    0.314,
+    0.347
+   ],
+   "p_publicada": [
+    0.373,
+    0.295,
+    0.333
+   ],
+   "pasa_control": true
+  },
+  {
+   "id": 70,
+   "distrito": "Umachiri",
+   "provincia": "Melgar",
+   "gemelas": [
+    2003,
+    2023,
+    1991,
+    2015,
+    1994
+   ],
+   "p_gemelas": [
+    0.316,
+    0.424,
+    0.26
+   ],
+   "tasa_base": [
+    0.336,
+    0.327,
+    0.338
+   ],
+   "p_publicada": [
+    0.331,
+    0.351,
+    0.318
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 71,
+   "distrito": "Azángaro",
+   "provincia": "Azángaro",
+   "gemelas": [
+    1995,
+    2023,
+    2007,
+    1988,
+    1994
+   ],
+   "p_gemelas": [
+    0.288,
+    0.377,
+    0.335
+   ],
+   "tasa_base": [
+    0.341,
+    0.316,
+    0.342
+   ],
+   "p_publicada": [
+    0.328,
+    0.331,
+    0.34
+   ],
+   "pasa_control": true
+  },
+  {
+   "id": 72,
+   "distrito": "Quilcapuncu",
+   "provincia": "San Antonio de Putina",
+   "gemelas": [
+    1994,
+    1995,
+    2023,
+    1983,
+    1989
+   ],
+   "p_gemelas": [
+    0.194,
+    0.558,
+    0.248
+   ],
+   "tasa_base": [
+    0.339,
+    0.32,
+    0.341
+   ],
+   "p_publicada": [
+    0.303,
+    0.379,
+    0.318
+   ],
+   "pasa_control": true
+  },
+  {
+   "id": 73,
+   "distrito": "Ayaviri",
+   "provincia": "Melgar",
+   "gemelas": [
+    1994,
+    1995,
+    2023,
+    2015,
+    2003
+   ],
+   "p_gemelas": [
+    0.247,
+    0.426,
+    0.328
+   ],
+   "tasa_base": [
+    0.341,
+    0.321,
+    0.338
+   ],
+   "p_publicada": [
+    0.317,
+    0.347,
+    0.335
+   ],
+   "pasa_control": true
+  },
+  {
+   "id": 74,
+   "distrito": "Orurillo",
+   "provincia": "Melgar",
+   "gemelas": [
+    2003,
+    1988,
+    1991,
+    2008,
+    2015
+   ],
+   "p_gemelas": [
+    0.343,
+    0.28,
+    0.377
+   ],
+   "tasa_base": [
+    0.335,
+    0.325,
+    0.339
+   ],
+   "p_publicada": [
+    0.337,
+    0.314,
+    0.348
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 75,
+   "distrito": "Acora",
+   "provincia": "Puno",
+   "gemelas": [
+    2013,
+    1991,
+    1981,
+    1998,
+    2012
+   ],
+   "p_gemelas": [
+    0.345,
+    0.265,
+    0.39
+   ],
+   "tasa_base": [
+    0.341,
+    0.318,
+    0.341
+   ],
+   "p_publicada": [
+    0.342,
+    0.305,
+    0.353
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 76,
+   "distrito": "Macari",
+   "provincia": "Melgar",
+   "gemelas": [
+    2015,
+    1991,
+    1998,
+    2023,
+    1987
+   ],
+   "p_gemelas": [
+    0.135,
+    0.693,
+    0.172
+   ],
+   "tasa_base": [
+    0.341,
+    0.319,
+    0.34
+   ],
+   "p_publicada": [
+    0.289,
+    0.413,
+    0.298
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 77,
+   "distrito": "Asillo",
+   "provincia": "Azángaro",
+   "gemelas": [
+    2003,
+    1995,
+    1988,
+    2011,
+    1992
+   ],
+   "p_gemelas": [
+    0.15,
+    0.501,
+    0.349
+   ],
+   "tasa_base": [
+    0.34,
+    0.323,
+    0.337
+   ],
+   "p_publicada": [
+    0.292,
+    0.367,
+    0.34
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 78,
+   "distrito": "San Jose",
+   "provincia": "Azángaro",
+   "gemelas": [
+    1988,
+    2003,
+    2022,
+    1983,
+    2007
+   ],
+   "p_gemelas": [
+    0.188,
+    0.349,
+    0.463
+   ],
+   "tasa_base": [
+    0.335,
+    0.322,
+    0.343
+   ],
+   "p_publicada": [
+    0.298,
+    0.329,
+    0.373
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 79,
+   "distrito": "Ananea",
+   "provincia": "San Antonio de Putina",
+   "gemelas": [
+    1989,
+    1994,
+    2015,
+    2023,
+    2003
+   ],
+   "p_gemelas": [
+    0.215,
+    0.316,
+    0.469
+   ],
+   "tasa_base": [
+    0.341,
+    0.318,
+    0.341
+   ],
+   "p_publicada": [
+    0.309,
+    0.317,
+    0.373
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 80,
+   "distrito": "Muñani",
+   "provincia": "Azángaro",
+   "gemelas": [
+    2012,
+    1983,
+    2011,
+    1995,
+    1987
+   ],
+   "p_gemelas": [
+    0.206,
+    0.411,
+    0.384
+   ],
+   "tasa_base": [
+    0.339,
+    0.323,
+    0.338
+   ],
+   "p_publicada": [
+    0.306,
+    0.345,
+    0.349
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 81,
+   "distrito": "Putina",
+   "provincia": "San Antonio de Putina",
+   "gemelas": [
+    1991,
+    1983,
+    2023,
+    2001,
+    1993
+   ],
+   "p_gemelas": [
+    0.16,
+    0.36,
+    0.481
+   ],
+   "tasa_base": [
+    0.34,
+    0.319,
+    0.341
+   ],
+   "p_publicada": [
+    0.295,
+    0.329,
+    0.376
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 82,
+   "distrito": "Santa Rosa",
+   "provincia": "Melgar",
+   "gemelas": [
+    1991,
+    2015,
+    1998,
+    2012,
+    1995
+   ],
+   "p_gemelas": [
+    0.22,
+    0.611,
+    0.168
+   ],
+   "tasa_base": [
+    0.34,
+    0.321,
+    0.339
+   ],
+   "p_publicada": [
+    0.31,
+    0.394,
+    0.296
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 83,
+   "distrito": "Cuyocuyo",
+   "provincia": "Sandia",
+   "gemelas": [
+    2003,
+    2015,
+    1988,
+    1994,
+    1999
+   ],
+   "p_gemelas": [
+    0.157,
+    0.346,
+    0.497
+   ],
+   "tasa_base": [
+    0.342,
+    0.316,
+    0.341
+   ],
+   "p_publicada": [
+    0.296,
+    0.323,
+    0.38
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 84,
+   "distrito": "San Anton",
+   "provincia": "Azángaro",
+   "gemelas": [
+    2023,
+    2007,
+    1995,
+    2003,
+    1994
+   ],
+   "p_gemelas": [
+    0.354,
+    0.3,
+    0.346
+   ],
+   "tasa_base": [
+    0.339,
+    0.318,
+    0.344
+   ],
+   "p_publicada": [
+    0.343,
+    0.313,
+    0.345
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 85,
+   "distrito": "Sina",
+   "provincia": "San Antonio de Putina",
+   "gemelas": [
+    1993,
+    1994,
+    1988,
+    2019,
+    2003
+   ],
+   "p_gemelas": [
+    0.345,
+    0.363,
+    0.292
+   ],
+   "tasa_base": [
+    0.338,
+    0.322,
+    0.34
+   ],
+   "p_publicada": [
+    0.34,
+    0.332,
+    0.328
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 86,
+   "distrito": "Quiaca",
+   "provincia": "Sandia",
+   "gemelas": [
+    1988,
+    1994,
+    2003,
+    2009,
+    2016
+   ],
+   "p_gemelas": [
+    0.248,
+    0.439,
+    0.313
+   ],
+   "tasa_base": [
+    0.346,
+    0.313,
+    0.341
+   ],
+   "p_publicada": [
+    0.322,
+    0.344,
+    0.334
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 87,
+   "distrito": "Potoni",
+   "provincia": "Azángaro",
+   "gemelas": [
+    2003,
+    1993,
+    1988,
+    2023,
+    2015
+   ],
+   "p_gemelas": [
+    0.177,
+    0.403,
+    0.42
+   ],
+   "tasa_base": [
+    0.338,
+    0.323,
+    0.338
+   ],
+   "p_publicada": [
+    0.298,
+    0.343,
+    0.358
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 88,
+   "distrito": "Yanahuaya",
+   "provincia": "Sandia",
+   "gemelas": [
+    1988,
+    2005,
+    2016,
+    2011,
+    2003
+   ],
+   "p_gemelas": [
+    0.339,
+    0.269,
+    0.392
+   ],
+   "tasa_base": [
+    0.336,
+    0.322,
+    0.342
+   ],
+   "p_publicada": [
+    0.337,
+    0.309,
+    0.355
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 89,
+   "distrito": "Crucero",
+   "provincia": "Carabaya",
+   "gemelas": [
+    2003,
+    1993,
+    1988,
+    2015,
+    1983
+   ],
+   "p_gemelas": [
+    0.161,
+    0.479,
+    0.36
+   ],
+   "tasa_base": [
+    0.339,
+    0.32,
+    0.341
+   ],
+   "p_publicada": [
+    0.294,
+    0.36,
+    0.346
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 90,
+   "distrito": "Antauta",
+   "provincia": "Melgar",
+   "gemelas": [
+    1996,
+    1993,
+    2003,
+    1988,
+    2023
+   ],
+   "p_gemelas": [
+    0.207,
+    0.533,
+    0.26
+   ],
+   "tasa_base": [
+    0.34,
+    0.316,
+    0.343
+   ],
+   "p_publicada": [
+    0.307,
+    0.37,
+    0.322
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 91,
+   "distrito": "Patambuco",
+   "provincia": "Sandia",
+   "gemelas": [
+    2003,
+    1988,
+    2015,
+    1983,
+    1999
+   ],
+   "p_gemelas": [
+    0.064,
+    0.349,
+    0.587
+   ],
+   "tasa_base": [
+    0.34,
+    0.319,
+    0.341
+   ],
+   "p_publicada": [
+    0.271,
+    0.326,
+    0.403
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 92,
+   "distrito": "Sandia",
+   "provincia": "Sandia",
+   "gemelas": [
+    1983,
+    2003,
+    2016,
+    2015,
+    1989
+   ],
+   "p_gemelas": [
+    0.098,
+    0.296,
+    0.606
+   ],
+   "tasa_base": [
+    0.34,
+    0.318,
+    0.343
+   ],
+   "p_publicada": [
+    0.28,
+    0.313,
+    0.409
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 93,
+   "distrito": "San Juan del Oro",
+   "provincia": "Sandia",
+   "gemelas": [
+    1988,
+    2011,
+    2005,
+    2008,
+    2002
+   ],
+   "p_gemelas": [
+    0.341,
+    0.182,
+    0.477
+   ],
+   "tasa_base": [
+    0.341,
+    0.319,
+    0.341
+   ],
+   "p_publicada": [
+    0.341,
+    0.285,
+    0.375
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 94,
+   "distrito": "Nuñoa",
+   "provincia": "Melgar",
+   "gemelas": [
+    2011,
+    1998,
+    1993,
+    1997,
+    2009
+   ],
+   "p_gemelas": [
+    0.292,
+    0.642,
+    0.065
+   ],
+   "tasa_base": [
+    0.341,
+    0.318,
+    0.341
+   ],
+   "p_publicada": [
+    0.329,
+    0.399,
+    0.272
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 95,
+   "distrito": "Ajoyani",
+   "provincia": "Carabaya",
+   "gemelas": [
+    1993,
+    2003,
+    1996,
+    1999,
+    2015
+   ],
+   "p_gemelas": [
+    0.377,
+    0.341,
+    0.282
+   ],
+   "tasa_base": [
+    0.34,
+    0.322,
+    0.338
+   ],
+   "p_publicada": [
+    0.349,
+    0.327,
+    0.324
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 96,
+   "distrito": "Usicayos",
+   "provincia": "Carabaya",
+   "gemelas": [
+    1993,
+    2003,
+    1988,
+    2015,
+    1983
+   ],
+   "p_gemelas": [
+    0.225,
+    0.525,
+    0.249
+   ],
+   "tasa_base": [
+    0.339,
+    0.323,
+    0.338
+   ],
+   "p_publicada": [
+    0.311,
+    0.374,
+    0.316
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 97,
+   "distrito": "Phara",
+   "provincia": "Sandia",
+   "gemelas": [
+    2003,
+    1999,
+    1983,
+    1993,
+    1988
+   ],
+   "p_gemelas": [
+    0.242,
+    0.245,
+    0.513
+   ],
+   "tasa_base": [
+    0.336,
+    0.32,
+    0.344
+   ],
+   "p_publicada": [
+    0.313,
+    0.301,
+    0.386
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 98,
+   "distrito": "Macusani",
+   "provincia": "Carabaya",
+   "gemelas": [
+    1993,
+    1996,
+    2003,
+    1994,
+    1992
+   ],
+   "p_gemelas": [
+    0.462,
+    0.496,
+    0.042
+   ],
+   "tasa_base": [
+    0.342,
+    0.319,
+    0.339
+   ],
+   "p_publicada": [
+    0.372,
+    0.363,
+    0.265
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 99,
+   "distrito": "Alto Inambari",
+   "provincia": "Sandia",
+   "gemelas": [
+    2003,
+    1988,
+    2008,
+    2020,
+    1983
+   ],
+   "p_gemelas": [
+    0.181,
+    0.328,
+    0.491
+   ],
+   "tasa_base": [
+    0.337,
+    0.322,
+    0.34
+   ],
+   "p_publicada": [
+    0.298,
+    0.323,
+    0.378
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 100,
+   "distrito": "Corani",
+   "provincia": "Carabaya",
+   "gemelas": [
+    1993,
+    2003,
+    1994,
+    1996,
+    1999
+   ],
+   "p_gemelas": [
+    0.654,
+    0.346,
+    0.0
+   ],
+   "tasa_base": [
+    0.339,
+    0.321,
+    0.341
+   ],
+   "p_publicada": [
+    0.418,
+    0.327,
+    0.256
+   ],
+   "pasa_control": true
+  },
+  {
+   "id": 101,
+   "distrito": "Ituata",
+   "provincia": "Carabaya",
+   "gemelas": [
+    2003,
+    1993,
+    2015,
+    1999,
+    1996
+   ],
+   "p_gemelas": [
+    0.693,
+    0.086,
+    0.221
+   ],
+   "tasa_base": [
+    0.339,
+    0.32,
+    0.341
+   ],
+   "p_publicada": [
+    0.428,
+    0.262,
+    0.311
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 102,
+   "distrito": "Ollachea",
+   "provincia": "Carabaya",
+   "gemelas": [
+    2003,
+    1993,
+    2001,
+    1992,
+    1999
+   ],
+   "p_gemelas": [
+    0.705,
+    0.238,
+    0.057
+   ],
+   "tasa_base": [
+    0.34,
+    0.318,
+    0.342
+   ],
+   "p_publicada": [
+    0.431,
+    0.298,
+    0.271
+   ],
+   "pasa_control": true
+  },
+  {
+   "id": 103,
+   "distrito": "San Gaban",
+   "provincia": "Carabaya",
+   "gemelas": [
+    2003,
+    1995,
+    2015,
+    1996,
+    1984
+   ],
+   "p_gemelas": [
+    0.763,
+    0.163,
+    0.074
+   ],
+   "tasa_base": [
+    0.338,
+    0.322,
+    0.34
+   ],
+   "p_publicada": [
+    0.444,
+    0.282,
+    0.273
+   ],
+   "pasa_control": true
+  },
+  {
+   "id": 104,
+   "distrito": "Limbani",
+   "provincia": "Sandia",
+   "gemelas": [
+    2003,
+    1995,
+    2010,
+    1994,
+    2008
+   ],
+   "p_gemelas": [
+    0.284,
+    0.431,
+    0.285
+   ],
+   "tasa_base": [
+    0.34,
+    0.322,
+    0.339
+   ],
+   "p_publicada": [
+    0.326,
+    0.349,
+    0.325
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 105,
+   "distrito": "Coasa",
+   "provincia": "Carabaya",
+   "gemelas": [
+    2003,
+    1995,
+    1993,
+    2010,
+    1994
+   ],
+   "p_gemelas": [
+    0.435,
+    0.266,
+    0.299
+   ],
+   "tasa_base": [
+    0.34,
+    0.32,
+    0.34
+   ],
+   "p_publicada": [
+    0.364,
+    0.307,
+    0.33
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 106,
+   "distrito": "Ayapata",
+   "provincia": "Carabaya",
+   "gemelas": [
+    2015,
+    2003,
+    1993,
+    1996,
+    1995
+   ],
+   "p_gemelas": [
+    0.688,
+    0.189,
+    0.123
+   ],
+   "tasa_base": [
+    0.337,
+    0.322,
+    0.341
+   ],
+   "p_publicada": [
+    0.425,
+    0.289,
+    0.286
+   ],
+   "pasa_control": true
+  },
+  {
+   "id": 107,
+   "distrito": "San Pedro de Putina Punco",
+   "provincia": "Sandia",
+   "gemelas": [
+    1988,
+    1995,
+    2020,
+    2008,
+    2010
+   ],
+   "p_gemelas": [
+    0.199,
+    0.637,
+    0.164
+   ],
+   "tasa_base": [
+    0.342,
+    0.318,
+    0.341
+   ],
+   "p_publicada": [
+    0.306,
+    0.398,
+    0.297
+   ],
+   "pasa_control": false
+  },
+  {
+   "id": 108,
+   "distrito": "Amantaní",
+   "provincia": "Puno",
+   "gemelas": [
+    1994,
+    1991,
+    1998,
+    2012,
+    2006
+   ],
+   "p_gemelas": [
+    0.264,
+    0.522,
+    0.214
+   ],
+   "tasa_base": [
+    0.356,
+    0.311,
+    0.333
+   ],
+   "p_publicada": [
+    0.333,
+    0.364,
+    0.303
+   ],
+   "pasa_control": false
+  }
+ ]
+}
