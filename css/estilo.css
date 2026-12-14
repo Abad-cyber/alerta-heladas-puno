@@ -1,6 +1,6 @@
 /* =========================================================
-   Campañas Gemelas Puno — Sistema de Apoyo a Decisiones
-   Estilos responsivos móvil-primero (sin servidor / sin API en vivo)
+   Campañas Gemelas Puno — Interfaz Creativa para Agricultores
+   Móvil-primero · Mapa satelital por punto exacto + 109 distritos
    ========================================================= */
 
 :root {
@@ -24,13 +24,13 @@
 
 html, body {
   margin: 0;
-  background: var(--bg);
+  background: radial-gradient(circle at top right, rgba(63,208,201,.06), transparent 45%), var(--bg);
   color: var(--bone);
   font: 15.5px/1.5 'Space Grotesk', system-ui, sans-serif;
 }
 
 h1 {
-  font: 900 clamp(28px, 4.8vw, 48px)/1.05 'Fraunces', Georgia, serif;
+  font: 900 clamp(28px, 4.8vw, 46px)/1.05 'Fraunces', Georgia, serif;
   margin: 0;
   color: var(--amb);
 }
@@ -38,8 +38,8 @@ h1 {
 h2 { font: 700 18px 'Fraunces', serif; margin: 0 0 8px }
 h3 { font: 700 15px 'Fraunces', serif; margin: 12px 0 6px; color: var(--bone) }
 
-header { padding: 18px 4vw 6px }
-header p { margin: 6px 0 0; color: var(--mut); max-width: 72ch }
+header { padding: 18px 4vw 8px }
+header p { margin: 6px 0 0; color: var(--mut); max-width: 74ch }
 
 .badges {
   display: flex;
@@ -50,30 +50,66 @@ header p { margin: 6px 0 0; color: var(--mut); max-width: 72ch }
 
 .srcb {
   padding: 5px 10px;
-  border-radius: 5px;
+  border-radius: 99px;
   font-size: 12.5px;
   border: 1px solid var(--tq);
   color: var(--tq);
   display: inline-block;
+  background: rgba(63,208,201,.06);
 }
-.srcb.warn { border-color: var(--amb); color: var(--amb) }
-.srcb.off  { border-color: var(--ter); color: #f5b7aa }
+.srcb.warn { border-color: var(--amb); color: var(--amb); background: rgba(242,165,65,.06) }
+.srcb.off  { border-color: var(--ter); color: #f5b7aa; background: rgba(217,85,63,.08) }
 
+/* Crop selector bar */
+.crop-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 6px 4vw 8px;
+}
+@media (max-width: 680px) { .crop-bar { grid-template-columns: repeat(2, 1fr) } }
+
+.crop-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--pan);
+  color: var(--bone);
+  cursor: pointer;
+  transition: transform .15s, border-color .15s, background .15s;
+}
+.crop-btn:hover { transform: translateY(-1px); border-color: var(--amb); background: #241e19; color: var(--bone) }
+.crop-btn.on {
+  border-color: var(--grn);
+  background: linear-gradient(135deg, rgba(111,199,122,.16), rgba(63,208,201,.08));
+  color: var(--bone);
+}
+.crop-ico { font-size: 24px; line-height: 1 }
+.crop-btn b { display: block; font-size: 14px }
+.crop-btn small { display: block; font-size: 11.5px; color: var(--mut) }
+
+/* Main layout */
 main {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
   grid-template-areas:
     "mp sel"
+    "mp kpi"
     "mp res"
     "mp chrt"
     "mp twn"
     "mp tech";
   gap: 0 18px;
-  padding: 10px 4vw 44px;
+  padding: 8px 4vw 44px;
   align-items: start;
 }
 
 #pick { grid-area: sel }
+#kpi  { grid-area: kpi }
 #res  { grid-area: res }
 #chrt { grid-area: chrt }
 #twn  { grid-area: twn }
@@ -83,19 +119,84 @@ main {
 @media (max-width: 920px) {
   main {
     grid-template-columns: 1fr;
-    grid-template-areas: "sel" "res" "mp" "chrt" "twn" "tech";
+    grid-template-areas: "sel" "mp" "kpi" "res" "chrt" "twn" "tech";
   }
   #mp { position: static }
-  svg#map { max-height: 66vh }
+  svg#map { max-height: 62vh }
 }
 
 .pan {
   background: var(--pan);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 10px;
   padding: 14px 16px;
-  margin-bottom: 16px;
+  margin-bottom: 15px;
 }
+
+/* Phenological stepper */
+.stages {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 10px 0 6px;
+}
+@media (max-width: 560px) { .stages { grid-template-columns: repeat(2, 1fr) } }
+
+.stage-btn {
+  padding: 8px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--pan2);
+  color: var(--bone);
+  text-align: center;
+  font-size: 12px;
+  cursor: pointer;
+}
+.stage-btn b { display: block; font-size: 12.5px }
+.stage-btn small { color: var(--mut); font-size: 11px }
+.stage-btn.on { border-color: var(--amb); background: rgba(242,165,65,.15); color: var(--bone) }
+.stage-btn:hover { border-color: var(--amb); background: #231d18; color: var(--bone) }
+
+/* 4 Visual KPI Cards */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 680px) { .kpi-grid { grid-template-columns: repeat(2, 1fr) } }
+
+.kpi-card {
+  background: var(--pan2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 11px;
+}
+.kpi-card .k-lbl { font-size: 11.5px; color: var(--mut); display: block }
+.kpi-card .k-val { font: 900 19px/1.15 'Fraunces', serif; display: block; margin: 4px 0 2px; color: var(--bone) }
+.kpi-card .k-sub { font-size: 11.5px; color: var(--tq) }
+.kpi-card.alert .k-sub { color: var(--ter) }
+.kpi-card.warn  .k-sub { color: var(--amb) }
+.kpi-card.good  .k-sub { color: var(--grn) }
+
+/* 7-day forecast strip */
+.fc7 {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+@media (max-width: 600px) { .fc7 { grid-template-columns: repeat(4, 1fr) } }
+.fc-day {
+  background: #0d0b09;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 4px;
+  text-align: center;
+  font-size: 11.5px;
+}
+.fc-day.frost { border-color: rgba(63,208,201,.65); background: rgba(63,208,201,.08) }
+.fc-day b { display: block; color: var(--bone); font-size: 11px }
+.fc-day span { display: block; color: var(--mut) }
 
 /* Map controls */
 .bar {
@@ -114,15 +215,15 @@ main {
 .wrap {
   position: relative;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 8px;
   overflow: hidden;
   background: #0d0b09;
 }
 
 #lmap {
   width: 100%;
-  height: 520px;
-  max-height: 74vh;
+  height: 500px;
+  max-height: 70vh;
   background: #0d0b09;
 }
 .leaflet-container { background: #0d0b09; font-family: 'Space Grotesk', system-ui, sans-serif }
@@ -136,22 +237,33 @@ main {
   box-shadow: none;
 }
 
+.point-banner {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(111,199,122,.45);
+  background: rgba(111,199,122,.08);
+  font-size: 12.5px;
+}
+.point-banner.loading { border-color: var(--amb); background: rgba(242,165,65,.08); color: var(--amb) }
+.point-banner.err { border-color: var(--ter); background: rgba(217,85,63,.10); color: #f6b5a7 }
+
 .agro-box {
   margin-top: 12px;
-  padding: 10px 12px;
-  border-radius: 6px;
-  border: 1px solid rgba(63,208,201,.32);
-  background: rgba(63,208,201,.06);
-  font-size: 13px;
+  padding: 11px 13px;
+  border-radius: 8px;
+  border: 1px solid rgba(111,199,122,.38);
+  background: rgba(111,199,122,.07);
+  font-size: 13.5px;
 }
-.agro-box b { color: var(--tq) }
+.agro-box b { color: var(--grn) }
 .agro-box ul { margin: 6px 0 0 18px; padding: 0 }
 .agro-box li { margin: 3px 0; color: var(--bone) }
 
 .today-box {
   margin-bottom: 10px;
-  padding: 8px 11px;
-  border-radius: 6px;
+  padding: 9px 12px;
+  border-radius: 7px;
   border: 1px solid rgba(242,165,65,.38);
   background: rgba(242,165,65,.08);
   font-size: 13px;
@@ -245,7 +357,7 @@ button {
   color: var(--bone);
   background: transparent;
   border: 1px solid var(--amb);
-  border-radius: 4px;
+  border-radius: 6px;
   padding: 6px 11px;
   cursor: pointer;
 }
@@ -253,10 +365,12 @@ button:hover, button:focus-visible { background: var(--amb); color: var(--bg); o
 .chips button.on { background: var(--amb); color: var(--bg) }
 button.sec { border-color: var(--tq); color: var(--tq) }
 button.sec:hover, button.sec.on { background: var(--tq); color: var(--bg) }
+button.grn { border-color: var(--grn); color: var(--grn) }
+button.grn:hover, button.grn.on { background: var(--grn); color: var(--bg) }
 
 /* Confidence & decision panel */
 .conf-box {
-  border-radius: 7px;
+  border-radius: 8px;
   padding: 12px 14px;
   border: 1px solid var(--line);
   background: var(--pan2);
@@ -291,13 +405,13 @@ button.sec:hover, button.sec.on { background: var(--tq); color: var(--bg) }
 .rule {
   background: rgba(255,255,255,.03);
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: 6px;
   padding: 7px 9px;
   font-size: 12px;
 }
 .rule b { display: block; font-size: 12.5px }
 .rule.pass { border-color: rgba(111,199,122,.4) }
-.rule.fail { border-color: rgba(217,85,63,.55) }
+.rule.fail { border-color: rgba(242,165,65,.45) }
 
 /* Outcome distribution bars */
 .dist-grid {

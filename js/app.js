@@ -1,11 +1,8 @@
 /**
  * app.js — Lógica principal de «Campañas Gemelas Puno»
- * Web estática sin servidor ni API en vivo:
- *   - Carga mapa de utilidad (data/utilidad_puno.json)
- *   - Carga diferida de bloques int8 por distrito (data/bloques/d_<id>.json)
- *   - Fallback sin conexión con js/offline_sample.js
- *   - Búsqueda con VP-Tree exacto y HNSW en JS (máximo 1 vecino por año)
- *   - Control de confianza de 3 condiciones ("Sin señal útil" si falla alguna)
+ * Soporta dos fuentes con el mismo motor VP-Tree / HNSW en el navegador:
+ *   1. Bloques int8 precalculados por distrito (CHIRPS v3.0, 109 distritos) + fallback offline
+ *   2. Consulta puntual exacta (lat, lon) en vivo vía Open-Meteo Archive (ERA5-Land 1981–hoy) + Forecast 7 días
  */
 
 import { build, knn, dist, resetCounter, getCounter } from './vptree.js';
@@ -13,15 +10,63 @@ import { hnsw }                                       from './hnsw.js';
 import { G }                                          from './mapa.js';
 import { dekLabel, renderDecadalChart, renderProbBars } from './graficos.js';
 import { OFFLINE_BLOCK }                              from './offline_sample.js';
+import { consultarPuntoExacto }                       from './punto_api.js';
 
 /* ═══════════════════════════════════════════════════════════════
-   1. CONFIGURACIÓN Y ESTADO
+   1. CONFIGURACIÓN, CULTIVOS Y ESTADO
    ═══════════════════════════════════════════════════════════════ */
 
-const TOP_M_YEARS = 15;
-const MIN_ANALOGS = 10;
+const TOP_M_YEARS  = 15;
+const MIN_ANALOGS  = 10;
 const TERCIL_NAMES = ['Menos lluvia', 'Normal', 'Más lluvia'];
 const TERCIL_CLS   = ['bajo', 'normal', 'alto'];
+
+const CROPS = {
+  papa: {
+    label: 'Papa',
+    frostThr: 2,
+    frostNote: 'La papa sufre daño desde +2 °C en hojas o 0 °C en brotes.',
+    tips: {
+      early: 'Antes o al inicio de la siembra de papa: verifica humedad suficiente para evitar brotes débiles.',
+      sprout: 'En emergencia/aporque de papa: una pausa seca larga retrasa el estolón y aumenta riesgo de gorgojo.',
+      bloom: 'En floración y tuberización: etapa crítica; déficit de lluvia reduce calibre de tubérculo.',
+      harvest: 'Hacia madurez y cosecha de papa: lluvia excesiva al final dificulta escarbe y favorece pudrición.'
+    }
+  },
+  quinua: {
+    label: 'Quinua',
+    frostThr: 0,
+    frostNote: 'La quinua tolera heladas leves en etapa vegetativa, pero sufre bajo 0 °C en floración.',
+    tips: {
+      early: 'En siembra de quinua: aprovecha las primeras lluvias parejas; evita encharcamiento inicial.',
+      sprout: 'En ramificación de quinua: resiste pausas moderadas mejor que la papa, pero vigila plagas.',
+      bloom: 'En panojamiento y floración de quinua: heladas bajo 0 °C o sequía severa reducen el llenado de grano.',
+      harvest: 'En maduración y trilla de quinua: lluvias tardías en marzo–abril manchan el grano y complican secado.'
+    }
+  },
+  avena: {
+    label: 'Avena / Cebada',
+    frostThr: -2,
+    frostNote: 'La avena y cebada resisten hasta -2 °C en macollaje; la floración es más sensible.',
+    tips: {
+      early: 'En siembra de forraje: si el inicio viene seco, prioriza parcelas con mayor retención.',
+      sprout: 'En macollaje de avena/cebada: lluvias continuas aseguran buena altura de planta para forraje.',
+      bloom: 'En espigado y llenado: una racha seca prolongada baja el peso de heno y grano.',
+      harvest: 'En corte y henificado: revisa el pronóstico para elegir días secos antes de cortar.'
+    }
+  },
+  pastos: {
+    label: 'Pastos / Alpacas',
+    frostThr: -4,
+    frostNote: 'Los pastos altoandinos soportan frío fuerte, pero pausas secas prolongadas reducen rebrote.',
+    tips: {
+      early: 'Inicio de rebrote en bofedales y praderas: clave para recuperar peso tras la época seca.',
+      sprout: 'Crecimiento de pasturas: vigila si la tendencia marca menos lluvia para reservar heno a tiempo.',
+      bloom: 'Pico de pasto verde y empadre: aprovecha la humedad máxima para ensilaje o reserva.',
+      harvest: 'Cierre de lluvias: planifica rotación de canchas y reserva de agua/forraje para invierno.'
+    }
+  }
+};
 
 function friendlyCutName(cut) {
   const mesMap = ['septiembre', 'octubre', 'noviembre', 'diciembre', 'enero', 'febrero', 'marzo'];
@@ -43,7 +88,7 @@ function friendlyEnso(roni) {
 function renderTodayBanner(latestDekCount = 9) {
   const now = new Date();
   const fechaHoy = now.toLocaleDateString('es-PE', { day: 'numeric', month: 'long', year: 'numeric' });
-  const m = now.getMonth() + 1; // 1..12
+  const m = now.getMonth() + 1;
   let epoca = '';
   if (m >= 9 && m <= 11) {
     epoca = 'Inicio de lluvias y siembra (sep–nov)';
@@ -56,70 +101,76 @@ function renderTodayBanner(latestDekCount = 9) {
   }
   const el = $('today-banner');
   if (el) {
+    const modoTag = sourceMode === 'point' ? 'consulta puntual en vivo' : 'datos distritales';
     el.innerHTML =
-      `📅 <b>Hoy: ${fechaHoy}</b> · Época actual en Puno: <b>${epoca}</b>.<br>` +
-      `<small style="color:var(--mut)">Último tramo completo disponible en la campaña 2026–27: <b>${friendlyCutName(latestDekCount)}</b> (${latestDekCount * 10} días desde el 1 de septiembre).</small>`;
+      `📅 <b>Hoy: ${fechaHoy}</b> · Época en Puno: <b>${epoca}</b>.<br>` +
+      `<small style="color:var(--mut)">Último tramo disponible en 2026–27 (${modoTag}): <b>${friendlyCutName(latestDekCount)}</b> (${latestDekCount * 10} días desde el 1 de septiembre).</small>`;
   }
 }
 
 const $ = id => document.getElementById(id);
 
-let UTIL_DATA   = null;      // data/utilidad_puno.json
-let PRELIM_DATA = null;      // data/prelim_vs_final.json
-let BENCH_DATA  = null;      // data/benchmark_campanas.json
-let curDist     = 0;         // id de distrito actual
-let curYear     = 2026;      // año de campaña consultado (1981..2025 o 2026)
-let curCut      = 9;         // dimensión/corte actual (3..21; en 2026 máx 9)
-let mapMode     = 'util';    // 'util' | '2026'
-let baseMode    = 'osm';     // 'osm' | 'sat' | 'svg'
-let offlineMode = false;
-let lMap        = null;
-let lLayers     = [];
-let lTiles      = {};
+let UTIL_DATA    = null;
+let PRELIM_DATA  = null;
+let BENCH_DATA   = null;
+let curDist      = 0;
+let curYear      = 2026;
+let curCut       = 9;
+let mapMode      = 'util';   // 'util' | '2026'
+let baseMode     = 'osm';    // 'osm' | 'sat' | 'svg'
+let sourceMode   = 'dist';   // 'dist' | 'point'
+let curCrop      = 'papa';
+let curPointData = null;
+let offlineMode  = false;
+let lMap         = null;
+let lLayers      = [];
+let lTiles       = {};
+let lPointMarker = null;
 
-function cropStageGuide(cut) {
+function cropStageGuide(cut, cropKey = curCrop) {
+  const crop = CROPS[cropKey] || CROPS.papa;
   if (cut <= 6) {
     return {
-      etapa: 'Preparación del suelo e inicio de siembra (Sep–Oct)',
-      foco: 'Verifica si las barras amarillas ya alcanzan el promedio normal (línea blanca) antes de sembrar temprano.',
+      etapa: `Siembra (${crop.label} · Sep–Oct)`,
+      foco: crop.tips.early,
       items: [
-        'Si la tendencia de los próximos 2 meses marca <b>Menos lluvia</b>, conviene esperar humedad segura o priorizar parcelas con mejor retención.',
-        'Revisa cuántos días seguidos duraron las <b>pausas secas</b> en los años parecidos.'
+        'Compara si las barras amarillas ya alcanzan la línea blanca normal antes de arriesgar semilla.',
+        'Revisa cuántos días seguidos duraron las <b>pausas secas</b> en las campañas gemelas.'
       ]
     };
   }
   if (cut <= 12) {
     return {
-      etapa: 'Siembra tardía, emergencia y brotación (Nov–Dic)',
-      foco: 'Etapa clave de nacimiento del cultivo: una pausa seca larga aquí frena el crecimiento inicial.',
+      etapa: `Brotación y crecimiento (${crop.label} · Nov–Dic)`,
+      foco: crop.tips.sprout,
       items: [
-        'Mira la <b>pausa seca máxima</b> en los años parecidos: si supera 20–30 días, planifica riego de apoyo o cultivos tolerantes.',
-        'Si el panel dice <b>Sin señal clara</b>, usa las barras del gráfico para ver si llovió cerca del promedio normal.'
+        'Si la pausa seca esperada supera 20–30 días, prioriza aporque oportuno o riego de auxilio.',
+        crop.frostNote
       ]
     };
   }
   if (cut <= 18) {
     return {
-      etapa: 'Floración, tuberización y llenado de grano (Ene–Feb)',
-      foco: 'Momento más sensible del ciclo agrícola en Puno; el déficit aquí afecta directamente el rendimiento.',
+      etapa: `Floración y llenado (${crop.label} · Ene–Feb)`,
+      foco: crop.tips.bloom,
       items: [
-        'Compara el porcentaje de <b>Menos lluvia</b> frente a lo habitual en esta época.',
-        'Si marca <b>Más lluvia</b>, vigila drenaje en zonas planas para evitar anegamiento.'
+        'Revisa el riesgo de <b>Menos lluvia</b> frente a lo normal: es el momento más sensible de la campaña.',
+        'Si marca <b>Más lluvia</b>, cuida los surcos de drenaje en pampa para evitar pudriciones.'
       ]
     };
   }
   return {
-    etapa: 'Maduración y preparación de cosecha (Marzo)',
-    foco: 'Define si conviene cosechar temprano o cuidar el secado del grano/tubérculo.',
+    etapa: `Maduración y cosecha (${crop.label} · Marzo+)`,
+    foco: crop.tips.harvest,
     items: [
-      'Si predominan años con <b>Más lluvia</b> hacia abril–mayo, anticipa el drenaje y secado.',
-      'Usa los años gemelos conocidos (ej. 1982–83 o 2015–16) como referencia práctica de campo.'
+      'Anticipa si habrá lluvias tardías hacia abril–mayo para proteger secado y almacenamiento.',
+      crop.frostNote
     ]
   };
 }
 
-const BLOCK_CACHE = {};      // caché en memoria de bloques int8 descargados
-const INDEX_CACHE = {};      // caché VP-Tree por (distId|cut|year)
+const BLOCK_CACHE = {};
+const INDEX_CACHE = {};
 
 function rng(s) {
   return () => {
@@ -156,9 +207,9 @@ function getDistrictColor(id) {
   const ci = Math.max(0, Math.min(18, curCut - 3));
   if (mapMode === 'util') {
     const r = ud.rpss_por_corte[ci];
-    if (r <= 0)        return { fill: '#D9553F', op: 0.44 };
-    if (r < 0.05)      return { fill: '#F2A541', op: 0.46 };
-    if (r < 0.12)      return { fill: '#3FD0C9', op: 0.48 };
+    if (r <= 0)   return { fill: '#D9553F', op: 0.44 };
+    if (r < 0.05) return { fill: '#F2A541', op: 0.46 };
+    if (r < 0.12) return { fill: '#3FD0C9', op: 0.48 };
     return { fill: '#3FD0C9', op: 0.68 };
   }
   if (!ud.corte_9_en_rango_2026) return { fill: '#D9553F', op: 0.56 };
@@ -168,6 +219,9 @@ function getDistrictColor(id) {
 
 function districtTooltipText(id) {
   const g = G.dist[id];
+  if (sourceMode === 'point') {
+    return `<b>${g.n}</b> · Toca aquí para consultar este punto exacto vía API`;
+  }
   let extra = '';
   if (UTIL_DATA && UTIL_DATA.distritos[id]) {
     const ud = UTIL_DATA.distritos[id];
@@ -181,11 +235,8 @@ function districtTooltipText(id) {
 }
 
 function buildLeafletMap() {
-  if (typeof L === 'undefined') {
-    return false;
-  }
+  if (typeof L === 'undefined') return false;
   try {
-    // Mostrar contenedor ANTES de instanciar L.map para que Leaflet mida el tamaño real
     $('lmap').style.display = 'block';
     $('map').style.display  = 'none';
 
@@ -207,10 +258,24 @@ function buildLeafletMap() {
         ? L.polygon(rings, { color: '#3d342c', weight: 1, fillColor: '#2a221c', fillOpacity: 0.45 })
         : L.circleMarker([d.lat, d.lon], { radius: 6, color: '#3d342c', weight: 1.5, fillColor: '#2a221c', fillOpacity: 0.65 });
       layer.bindTooltip(() => districtTooltipText(id), { sticky: true });
-      layer.on('click', () => selectDistrict(id));
+      layer.on('click', e => {
+        if (sourceMode === 'point') {
+          if (e && e.originalEvent) L.DomEvent.stopPropagation(e.originalEvent);
+          selectExactPoint(e.latlng.lat, e.latlng.lng, `Zona ${G.dist[id].n}`);
+        } else {
+          selectDistrict(id);
+        }
+      });
       layer.addTo(lMap);
       return layer;
     });
+
+    lMap.on('click', e => {
+      if (sourceMode === 'point' && e && e.latlng) {
+        selectExactPoint(e.latlng.lat, e.latlng.lng);
+      }
+    });
+
     setTimeout(() => { if (lMap) lMap.invalidateSize(); }, 150);
     return true;
   } catch (err) {
@@ -247,6 +312,7 @@ function setBasemap(mode) {
       lMap.invalidateSize();
     }
   }
+  paintMap();
 }
 
 function buildMap() {
@@ -268,7 +334,7 @@ function buildMap() {
     h += `<line class="gr" x1="0" x2="${G.W}" y1="${y}" y2="${y}"/><text x="4" y="${y - 4}">${Math.abs(la).toFixed(1)}°S</text>`;
   }
   h += '</g>';
-  h += G.dist.map((d, i) => `<text class="dl" x="${d.x}" y="${d.y}">${d.n}</text>`).join('');
+  h += G.dist.map(d => `<text class="dl" x="${d.x}" y="${d.y}">${d.n}</text>`).join('');
   h += G.plab.map(p => `<text class="pl" x="${p.x}" y="${p.y}">${p.n}</text>`).join('');
 
   const km = 50, kpx = km / 111 * G.S, bx = G.W - kpx - 30, by = G.H - 30;
@@ -279,7 +345,7 @@ function buildMap() {
 
 function view() {
   svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
-  svg.style.setProperty('--fs', (12 * vb.w / svg.clientWidth).toFixed(2));
+  svg.style.setProperty('--fs', (12 * vb.w / Math.max(1, svg.clientWidth)).toFixed(2));
   svg.classList.toggle('z', vb.w < G.W / 2.2);
 }
 
@@ -320,17 +386,8 @@ function setupMapEvents() {
     }
     const d = e.target.closest && e.target.closest('.d'), tip = $('tip');
     if (d && !(drag && drag.m > 4)) {
-      const id = +d.dataset.i, g = G.dist[id], r2 = svg.parentNode.getBoundingClientRect();
-      let extra = '';
-      if (UTIL_DATA && UTIL_DATA.distritos[id]) {
-        const ud = UTIL_DATA.distritos[id];
-        const ci = Math.max(0, Math.min(18, curCut - 3));
-        const rpss = ud.rpss_por_corte[ci];
-        extra = mapMode === 'util'
-          ? (rpss > 0 ? ' · Sí ayuda en esta fecha' : ' · Aún sin señal clara')
-          : (ud.corte_9_en_rango_2026 ? (ud.corte_9_util ? ' · Con señal útil' : ' · Sin señal clara') : ' · Año fuera de lo común');
-      }
-      tip.innerHTML = `${g.n} <i>· ${g.p}${extra}</i>`;
+      const id = +d.dataset.i, r2 = svg.parentNode.getBoundingClientRect();
+      tip.innerHTML = districtTooltipText(id);
       tip.style.display = 'block';
       tip.style.left = Math.min(e.clientX - r2.left + 12, r2.width - 190) + 'px';
       tip.style.top = (e.clientY - r2.top + 12) + 'px';
@@ -338,10 +395,19 @@ function setupMapEvents() {
       tip.style.display = 'none';
     }
   };
-  svg.onpointerleave = () => $('tip').style.display = 'none';
+  svg.onpointerleave = () => { $('tip').style.display = 'none'; };
   svg.onclick = e => {
+    if (drag && drag.m > 4) return;
+    if (sourceMode === 'point') {
+      const [px, py] = pt(e);
+      const [lat, lon] = invLatLng(px, py);
+      const dEl = e.target.closest('.d');
+      const hint = dEl ? `Zona ${G.dist[+dEl.dataset.i].n}` : '';
+      selectExactPoint(lat, lon, hint);
+      return;
+    }
     const d = e.target.closest('.d');
-    if (d && !(drag && drag.m > 4)) { selectDistrict(+d.dataset.i); }
+    if (d) selectDistrict(+d.dataset.i);
   };
   window.addEventListener('resize', view);
 }
@@ -350,12 +416,13 @@ function paintMap() {
   G.dist.forEach((_, j) => {
     const col = getDistrictColor(j);
     const el = svg.querySelector(`.d[data-i="${j}"]`);
-    if (el) { el.style.fill = col.fill; el.style.fillOpacity = col.op; }
+    const op = sourceMode === 'point' ? Math.min(0.24, col.op) : col.op;
+    if (el) { el.style.fill = col.fill; el.style.fillOpacity = op; }
     if (lLayers[j]) {
-      const isSel = j === curDist;
+      const isSel = sourceMode === 'dist' && j === curDist;
       lLayers[j].setStyle({
         fillColor: col.fill,
-        fillOpacity: col.op,
+        fillOpacity: op,
         color: isSel ? '#F2A541' : (baseMode === 'sat' ? '#d8cbb9' : '#2f2822'),
         weight: isSel ? 2.6 : 1
       });
@@ -388,14 +455,43 @@ function markDistrict(id) {
   t.setAttribute('x', d.x + 10);
   t.setAttribute('y', d.y - 10);
   t.textContent = d.n;
+  if (lPointMarker && lMap && lMap.hasLayer(lPointMarker)) {
+    lMap.removeLayer(lPointMarker);
+  }
   if (lLayers[id]) lLayers[id].bringToFront();
   $('mn').textContent = d.n;
   $('ms').textContent = `Provincia de ${d.p} · ${Math.abs(d.lat).toFixed(3)}° S, ${Math.abs(d.lon).toFixed(3)}° O`;
   $('sd').value = id;
 }
 
+function markExactPoint(lat, lon, label) {
+  const [px, py] = pj(lon, lat);
+  const s = $('sel');
+  s.querySelectorAll('circle').forEach(c => { c.setAttribute('cx', px); c.setAttribute('cy', py); });
+  const t = s.querySelector('text');
+  t.setAttribute('x', px + 10);
+  t.setAttribute('y', py - 10);
+  t.textContent = label || 'Tu punto';
+
+  if (lMap && typeof L !== 'undefined') {
+    if (lPointMarker && lMap.hasLayer(lPointMarker)) {
+      lMap.removeLayer(lPointMarker);
+    }
+    lPointMarker = L.circleMarker([lat, lon], {
+      radius: 8,
+      color: '#ffffff',
+      weight: 2.5,
+      fillColor: '#6fc77a',
+      fillOpacity: 0.95
+    }).bindTooltip(`<b>${label || 'Punto consultado'}</b><br>${Math.abs(lat).toFixed(4)}° S, ${Math.abs(lon).toFixed(4)}° O`).addTo(lMap);
+    lPointMarker.bringToFront();
+  }
+  $('mn').textContent = label || `Punto (${Math.abs(lat).toFixed(3)}° S, ${Math.abs(lon).toFixed(3)}° O)`;
+  $('ms').textContent = `Coordenada exacta · ${Math.abs(lat).toFixed(4)}° S, ${Math.abs(lon).toFixed(4)}° O`;
+}
+
 /* ═══════════════════════════════════════════════════════════════
-   3. CARGA DE BLOQUE int8 Y DESCUANTIZACIÓN
+   3. BLOQUES int8 Y CONSULTA PUNTUAL EN VIVO -> VP-TREE
    ═══════════════════════════════════════════════════════════════ */
 
 async function loadDistrictBlock(id) {
@@ -412,39 +508,60 @@ async function loadDistrictBlock(id) {
   }
 }
 
-/**
- * Extrae vectores de búsqueda de dimensión `cut` para todas las (n_nb * 45) combinaciones,
- * excluyendo el año `exclYearIdx` (si curYear es histórico) para evaluación leave-one-year-out.
- */
-function buildCutVectors(block, cut, exclYearIdx) {
-  const key = `${block.id}|${cut}|${exclYearIdx}`;
-  if (INDEX_CACHE[key]) return INDEX_CACHE[key];
+function activeDataObj() {
+  if (sourceMode === 'point' && curPointData) return curPointData;
+  return BLOCK_CACHE[curDist] || OFFLINE_BLOCK;
+}
 
-  const nNb   = block.n_vecinos_esp;
-  const nY    = block.years.length; // 45
-  const maxC  = 21;
-  const scale = block.scale_i8;
-  const flat  = block.anom_i8_flat;
-  const ci    = cut - 3;
-  const tBase = ci * nY * nNb;
+/**
+ * Extrae vectores de búsqueda de dimensión `cut` para VP-Tree/HNSW,
+ * tanto para bloques int8 distritales como para series de punto exacto Open-Meteo.
+ */
+function buildCutVectors(dataObj, cut, exclYearIdx) {
+  const key = `${dataObj.id}|${cut}|${exclYearIdx}`;
+  if (INDEX_CACHE[key]) return INDEX_CACHE[key];
 
   const X = [];
   const meta = []; // { yrIdx, cellIdx, tercil, dry }
+  const ci = cut - 3;
 
-  for (let yi = 0; yi < nY; yi++) {
-    if (yi === exclYearIdx) continue;
-    for (let c = 0; c < nNb; c++) {
-      const vec = new Array(cut);
-      const off = (c * nY + yi) * maxC;
-      for (let k = 0; k < cut; k++) vec[k] = flat[off + k] * scale;
-      X.push(vec);
-      const tPos = tBase + yi * nNb + c;
+  if (dataObj.isPointMode) {
+    const nY = dataObj.years.length;
+    const tercilY = dataObj.tercil_by_cut[ci];
+    const dryY    = dataObj.dry_by_cut[ci];
+    for (let yi = 0; yi < nY; yi++) {
+      if (yi === exclYearIdx) continue;
+      X.push(dataObj.anom_loyo[yi].slice(0, cut));
       meta.push({
         yrIdx: yi,
-        cellIdx: c,
-        tercil: block.tercil_flat[tPos],
-        dry: block.dry_flat[tPos]
+        cellIdx: 0,
+        tercil: tercilY[yi],
+        dry: dryY[yi]
       });
+    }
+  } else {
+    const nNb   = dataObj.n_vecinos_esp;
+    const nY    = dataObj.years.length;
+    const maxC  = 21;
+    const scale = dataObj.scale_i8;
+    const flat  = dataObj.anom_i8_flat;
+    const tBase = ci * nY * nNb;
+
+    for (let yi = 0; yi < nY; yi++) {
+      if (yi === exclYearIdx) continue;
+      for (let c = 0; c < nNb; c++) {
+        const vec = new Array(cut);
+        const off = (c * nY + yi) * maxC;
+        for (let k = 0; k < cut; k++) vec[k] = flat[off + k] * scale;
+        X.push(vec);
+        const tPos = tBase + yi * nNb + c;
+        meta.push({
+          yrIdx: yi,
+          cellIdx: c,
+          tercil: dataObj.tercil_flat[tPos],
+          dry: dataObj.dry_flat[tPos]
+        });
+      }
     }
   }
 
@@ -454,35 +571,158 @@ function buildCutVectors(block, cut, exclYearIdx) {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   4. BÚSQUEDA DE CAMPAÑAS GEMELAS + CONTROL DE CONFIANZA
+   4. INDICADORES VISUALES (KPI), PRONÓSTICO 7D Y CONTROL DE CONFIANZA
    ═══════════════════════════════════════════════════════════════ */
 
-function evaluateDistrict() {
-  const block = BLOCK_CACHE[curDist] || OFFLINE_BLOCK;
-  const is2026 = curYear === 2026;
-  const maxAllowedCut = is2026 ? block.rain_2026.length : 21;
+function renderCropCards({ dataObj, queryRain, meanRain, curCutVal, allPass, probs, avgDry }) {
+  const crop = CROPS[curCrop] || CROPS.papa;
+
+  // 1. Lluvia acumulada hasta la fecha de corte
+  const sumQ = queryRain.slice(0, curCutVal).reduce((s, v) => s + v, 0);
+  const sumM = meanRain.slice(0, curCutVal).reduce((s, v) => s + v, 0);
+  const diffPct = sumM > 0 ? Math.round((sumQ / sumM - 1) * 100) : 0;
+  const rainCls = diffPct < -25 ? 'alert' : (diffPct < -10 ? 'warn' : 'good');
+  const rainTxt = `${diffPct >= 0 ? '+' : ''}${diffPct}% vs normal (${Math.round(sumM)} mm)`;
+
+  // 2. Humedad actual del suelo (en vivo en punto exacto, o comparativo último tramo en distrito)
+  let soilVal = '–', soilSub = '', soilCls = '';
+  if (dataObj.isPointMode && dataObj.soilMoisturePct != null) {
+    const sm = dataObj.soilMoisturePct;
+    soilVal = `${sm}%`;
+    if (sm < 18) { soilSub = 'Suelo seco · vigila siembra'; soilCls = 'alert'; }
+    else if (sm < 30) { soilSub = 'Humedad media disponible'; soilCls = 'warn'; }
+    else { soilSub = 'Buena reserva superficial'; soilCls = 'good'; }
+  } else {
+    const lastQ = queryRain[curCutVal - 1] ?? 0;
+    const lastM = meanRain[curCutVal - 1] ?? 0;
+    soilVal = `${Math.round(lastQ)} mm`;
+    soilSub = `Últimos 10 días (normal ${Math.round(lastM)} mm)`;
+    soilCls = lastQ < lastM * 0.6 ? 'warn' : 'good';
+  }
+
+  // 3. Riesgo de helada en 7 días (solo en punto exacto; en distrito invita a tocar mapa)
+  let frostVal = 'Modo distrito', frostSub = 'Toca «📍 Punto exacto» para ver °C mínimos', frostCls = '';
+  if (dataObj.isPointMode && dataObj.forecast7 && dataObj.forecast7.length) {
+    const minT = Math.min(...dataObj.forecast7.map(d => d.tmin));
+    const coldDays = dataObj.forecast7.filter(d => d.tmin <= crop.frostThr).length;
+    frostVal = `${minT.toFixed(1)} °C`;
+    if (coldDays > 0) {
+      frostSub = `Alerta ${crop.label}: ${coldDays} día(s) ≤ ${crop.frostThr}°C`;
+      frostCls = 'alert';
+    } else if (minT <= crop.frostThr + 2) {
+      frostSub = `Noches frías para ${crop.label} (vigilar)`;
+      frostCls = 'warn';
+    } else {
+      frostSub = `Sin helada crítica para ${crop.label}`;
+      frostCls = 'good';
+    }
+  }
+
+  // 4. Tendencia próximos 2 meses
+  let tendVal = 'Sin señal clara', tendSub = 'Años no coinciden lo suficiente', tendCls = 'warn';
+  if (allPass) {
+    let bestI = 0;
+    if (probs[1] > probs[bestI]) bestI = 1;
+    if (probs[2] > probs[bestI]) bestI = 2;
+    tendVal = `${Math.round(probs[bestI] * 100)}% ${TERCIL_NAMES[bestI]}`;
+    tendSub = `Pausa seca media: ~${Math.round(avgDry * 10)} días`;
+    tendCls = bestI === 0 ? 'alert' : (bestI === 1 ? 'good' : 'warn');
+  }
+
+  $('kpi-grid').innerHTML = `
+    <div class="kpi-card ${rainCls}">
+      <span class="k-lbl">🌧️ Lluvia acumulada</span>
+      <b class="k-val">${Math.round(sumQ)} mm</b>
+      <span class="k-sub">${rainTxt}</span>
+    </div>
+    <div class="kpi-card ${soilCls}">
+      <span class="k-lbl">💧 ${dataObj.isPointMode ? 'Humedad suelo hoy' : 'Últimos 10 días'}</span>
+      <b class="k-val">${soilVal}</b>
+      <span class="k-sub">${soilSub}</span>
+    </div>
+    <div class="kpi-card ${frostCls}">
+      <span class="k-lbl">❄️ Mínima próx. 7 días</span>
+      <b class="k-val">${frostVal}</b>
+      <span class="k-sub">${frostSub}</span>
+    </div>
+    <div class="kpi-card ${tendCls}">
+      <span class="k-lbl">🎯 Próximos 2 meses</span>
+      <b class="k-val">${tendVal}</b>
+      <span class="k-sub">${tendSub}</span>
+    </div>`;
+}
+
+function renderForecast7(fc7) {
+  const wrap = $('fc7-wrap');
+  const grid = $('fc7-grid');
+  if (!fc7 || !fc7.length) {
+    wrap.style.display = 'none';
+    grid.innerHTML = '';
+    return;
+  }
+  const crop = CROPS[curCrop] || CROPS.papa;
+  const dias = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  wrap.style.display = 'block';
+  grid.innerHTML = fc7.slice(0, 7).map(d => {
+    const dt = new Date(d.date + 'T12:00:00');
+    const lbl = `${dias[dt.getDay()]} ${dt.getDate()}`;
+    const isFrost = d.tmin <= crop.frostThr;
+    const ico = isFrost ? '❄️' : (d.rain >= 5 ? '🌧️' : (d.rain >= 1 ? '🌦️' : '☀️'));
+    return `
+      <div class="fc-day ${isFrost ? 'frost' : ''}">
+        <b>${lbl}</b>
+        <div style="font-size:17px;margin:2px 0">${ico}</div>
+        <span style="color:var(--tq)">${d.rain.toFixed(1)} mm</span>
+        <span>${Math.round(d.tmin)}° / ${Math.round(d.tmax)}°</span>
+      </div>`;
+  }).join('');
+}
+
+function syncStageButtons() {
+  const target = curCut <= 6 ? 6 : (curCut <= 12 ? 9 : (curCut <= 18 ? 15 : 21));
+  document.querySelectorAll('#stages .stage-btn').forEach(b => {
+    b.classList.toggle('on', +b.dataset.cut === target);
+  });
+}
+
+function evaluateActive() {
+  const dataObj = activeDataObj();
+  const refBlock = BLOCK_CACHE[curDist] || OFFLINE_BLOCK;
+  const isCurrentCamp = curYear === 2026;
+  const curRainSeries = dataObj.isPointMode ? dataObj.rain_cur : dataObj.rain_2026;
+  const maxAllowedCut = isCurrentCamp ? Math.max(3, curRainSeries.length) : 21;
   if (curCut > maxAllowedCut) curCut = maxAllowedCut;
+  if (curCut < 3) curCut = 3;
 
   $('sc').max = maxAllowedCut;
   $('sc').value = curCut;
   const fechaTxt = friendlyCutName(curCut);
   $('cut-lbl').textContent = `${fechaTxt} (${curCut * 10} días desde septiembre)`;
+  syncStageButtons();
+  renderTodayBanner(Math.max(3, curRainSeries.length));
 
   const ci = curCut - 3;
-  const exclIdx = is2026 ? -1 : block.years.indexOf(curYear);
-  const idxObj = buildCutVectors(block, curCut, exclIdx);
+  let exclIdx = isCurrentCamp ? -1 : dataObj.years.indexOf(curYear);
+  if (!isCurrentCamp && exclIdx < 0) exclIdx = dataObj.years.length - 1;
 
-  // Vector de consulta de la celda representativa (c = 0)
-  const scale = block.scale_i8;
+  const idxObj = buildCutVectors(dataObj, curCut, exclIdx);
+
+  // Vector de consulta
   const qVec = new Array(curCut);
-  if (is2026) {
-    for (let k = 0; k < curCut; k++) qVec[k] = block.anom_2026_i8[k] * scale;
+  if (dataObj.isPointMode) {
+    const srcAnom = isCurrentCamp ? dataObj.anom_cur : dataObj.anom_loyo[exclIdx];
+    for (let k = 0; k < curCut; k++) qVec[k] = srcAnom[k];
   } else {
-    const off = (0 * block.years.length + exclIdx) * 21;
-    for (let k = 0; k < curCut; k++) qVec[k] = block.anom_i8_flat[off + k] * scale;
+    const scale = dataObj.scale_i8;
+    if (isCurrentCamp) {
+      for (let k = 0; k < curCut; k++) qVec[k] = dataObj.anom_2026_i8[k] * scale;
+    } else {
+      const off = (0 * dataObj.years.length + exclIdx) * 21;
+      for (let k = 0; k < curCut; k++) qVec[k] = dataObj.anom_i8_flat[off + k] * scale;
+    }
   }
 
-  // Búsqueda VP-Tree pidiendo hasta 250 candidatos y conservando máximo 1 por año
+  // Búsqueda VP-Tree (hasta 250 candidatos si hay múltiples celdas, máximo 1 vecino por año)
   resetCounter();
   const t0 = performance.now();
   const rawHits = knn(idxObj.tree, idxObj.X, qVec, Math.min(250, idxObj.X.length));
@@ -495,48 +735,63 @@ function evaluateDistrict() {
     const m = idxObj.meta[itemIdx];
     if (seenYears.has(m.yrIdx)) continue;
     seenYears.add(m.yrIdx);
-    analogs.push({ d, ...m, year: block.years[m.yrIdx] });
+    analogs.push({ d, ...m, year: dataObj.years[m.yrIdx] });
     if (analogs.length >= TOP_M_YEARS) break;
   }
 
-  // Pesos tipo AtmoSwing sobre las distancias
   const medD = analogs.length ? analogs[Math.floor(analogs.length / 2)].d + 1e-6 : 1;
   const weights = analogs.map(a => Math.exp(-((a.d / medD) ** 2)));
   const wSum = weights.reduce((s, w) => s + w, 0) || 1;
   const probs = [0, 0, 0];
   analogs.forEach((a, i) => { probs[a.tercil] += weights[i] / wSum; });
 
-  const d5Mean = analogs.slice(0, 5).reduce((s, a) => s + a.d, 0) / Math.max(1, Math.min(5, analogs.length));
-  const rpssVal = block.rpss[ci];
-  const d5Thr = block.d5_p90[ci];
+  const d5Count = Math.max(1, Math.min(5, analogs.length));
+  const d5Mean = analogs.slice(0, 5).reduce((s, a) => s + a.d, 0) / d5Count;
+  const rpssVal = dataObj.rpss[ci];
+  const d5Thr = dataObj.d5_p90[ci];
 
-  // Las 3 reglas del Control de Confianza
   const r1Pass = rpssVal > 0;
   const r2Pass = analogs.length >= MIN_ANALOGS;
   const r3Pass = d5Mean <= d5Thr;
   const allPass = r1Pass && r2Pass && r3Pass;
 
-  // Render Panel de Confianza en lenguaje amigable
+  const queryRain = isCurrentCamp ? curRainSeries : dataObj.rain_rep[exclIdx];
+  const avgDry = analogs.reduce((s, a, i) => s + a.dry * (weights[i] / wSum), 0);
+  const maxDry = analogs.length ? Math.max(...analogs.slice(0, 5).map(a => a.dry)) : 0;
+
+  // Render 4 tarjetas KPI y pronóstico de 7 días (si es punto exacto)
+  renderCropCards({
+    dataObj,
+    queryRain,
+    meanRain: dataObj.mean_rep,
+    curCutVal: curCut,
+    allPass,
+    probs,
+    avgDry
+  });
+  renderForecast7(dataObj.isPointMode ? dataObj.forecast7 : null);
+
+  // Panel de Control de Confianza
   const box = $('conf-box');
   box.className = 'conf-box ' + (allPass ? 'ok' : 'nosig');
   const pill = $('conf-pill');
 
-  const campTxt = is2026 ? '2026 (actual)' : `${curYear}–${String(curYear + 1).slice(-2)}`;
+  const campTxt = isCurrentCamp ? '2026 (actual)' : `${curYear}–${String(curYear + 1).slice(-2)}`;
   if (allPass) {
-    $('conf-head').textContent = `Sí hay años parecidos en ${block.n}`;
+    $('conf-head').textContent = `Sí hay años parecidos en ${dataObj.n}`;
     pill.className = 'pill ok';
     pill.textContent = 'Evidencia útil';
     $('conf-why').textContent = `Para la campaña ${campTxt} hasta ${fechaTxt.toLowerCase()}, encontramos ${analogs.length} años pasados comparables que sí ayudan a orientar expectativas frente a un año normal.`;
     $('prob-wrap').style.display = 'block';
   } else {
-    $('conf-head').textContent = `Sin señal clara en ${block.n}`;
+    $('conf-head').textContent = `Sin señal clara en ${dataObj.n}`;
     pill.className = 'pill no';
     pill.textContent = 'Sin señal útil';
     const motivos = [];
-    if (!r1Pass) motivos.push(`en años anteriores las lluvias hasta ${fechaTxt.toLowerCase()} todavía no anticiparon bien los meses siguientes en esta zona`);
+    if (!r1Pass) motivos.push(`en años anteriores las lluvias hasta ${fechaTxt.toLowerCase()} todavía no anticiparon bien los meses siguientes aquí`);
     if (!r2Pass) motivos.push('hay muy pocos años pasados comparables');
     if (!r3Pass) motivos.push('esta campaña es demasiado distinta a todo lo visto desde 1981');
-    $('conf-why').textContent = `Por honestidad no mostramos una tendencia porque ${motivos.join(' y ')}. Puedes mover la fecha de corte o tocar un distrito verde/turquesa en el mapa.`;
+    $('conf-why').textContent = `Por honestidad no mostramos una tendencia porque ${motivos.join(' y ')}. Puedes mover la fecha de corte o explorar otra zona del mapa.`;
     $('prob-wrap').style.display = 'none';
   }
 
@@ -554,39 +809,32 @@ function evaluateDistrict() {
       <span>${r3Pass ? '✅ Dentro de lo habitual (1981–2025)' : '⚠️ Fuera de lo común'}</span>
     </div>`;
 
-  // Probabilidades vs tasa base + racha seca esperada en días
-  const baseRate = block.base_rate[ci];
+  const baseRate = dataObj.base_rate[ci];
   renderProbBars($('prob-bars'), probs, baseRate);
-  const avgDry = analogs.reduce((s, a, i) => s + a.dry * (weights[i] / wSum), 0);
-  const maxDry = Math.max(...analogs.slice(0, 5).map(a => a.dry));
   $('dry-summary').textContent = `Pausas secas en los siguientes 2 meses: promedio ~${Math.round(avgDry * 10)} días seguidos (hasta ${maxDry * 10} días en los casos más parecidos).`;
 
-  // Guía práctica según etapa del cultivo
-  const ag = cropStageGuide(curCut);
+  const ag = cropStageGuide(curCut, curCrop);
   $('agro-guide').innerHTML = `
     <div><b>🌱 Referencia agrícola — ${ag.etapa}</b></div>
     <div style="margin-top:4px;color:var(--mut)">${ag.foco}</div>
-    <ul>${ag.items.map(it => `<li>${it}</li>`).join('')}</ul>
-  `;
+    <ul>${ag.items.map(it => `<li>${it}</li>`).join('')}</ul>`;
 
-  // Gráfico de barras por década
-  const queryRain = is2026 ? block.rain_2026 : block.rain_rep[exclIdx];
   const twinsRain = analogs.slice(0, 3).map(a => ({
     year: a.year,
-    rain: block.rain_rep[a.yrIdx]
+    rain: dataObj.rain_rep[a.yrIdx]
   }));
   renderDecadalChart($('chart-dek'), {
     queryRain,
-    meanRain: block.mean_rep,
+    meanRain: dataObj.mean_rep,
     twinsRain,
     cutLen: curCut,
-    queryLabel: is2026 ? '2026' : `${curYear}`
+    queryLabel: isCurrentCamp ? '2026' : `${curYear}`
   });
 
-  // Tabla de campañas gemelas en lenguaje claro
   $('tw').innerHTML = analogs.slice(0, 8).map(a => {
     const sim = Math.round(100 * Math.exp(-a.d / (Math.sqrt(curCut) * 1.4)));
-    const roni = block.roni_son[a.yrIdx];
+    const rIdx = refBlock.years ? refBlock.years.indexOf(a.year) : -1;
+    const roni = dataObj.roni_son ? dataObj.roni_son[a.yrIdx] : (rIdx >= 0 && refBlock.roni_son ? refBlock.roni_son[rIdx] : null);
     return `<tr>
       <td><b>${a.year}–${String(a.year + 1).slice(-2)}</b></td>
       <td>${friendlyEnso(roni)}</td>
@@ -596,31 +844,34 @@ function evaluateDistrict() {
     </tr>`;
   }).join('');
 
-  $('base-note').textContent = `En un año cualquiera en ${block.n}, lo habitual para los próximos 2 meses es: ${Math.round(baseRate[0]*100)}% menos lluvia · ${Math.round(baseRate[1]*100)}% normal · ${Math.round(baseRate[2]*100)}% más lluvia.`;
+  $('base-note').textContent = `En un año cualquiera en ${dataObj.n}, lo habitual para los próximos 2 meses es: ${Math.round(baseRate[0]*100)}% menos lluvia · ${Math.round(baseRate[1]*100)}% normal · ${Math.round(baseRate[2]*100)}% más lluvia.`;
 
-  // Pestaña técnica (aquí sí van todos los datos científicos exactos)
+  // Pestaña técnica
+  const roni26 = dataObj.roni_2026 ?? refBlock.roni_2026 ?? '–';
   $('tech-rules-detail').innerHTML =
     `<b>Métricas de control:</b> corte = <code>${curCut}D</code> | <code>RPSS = ${rpssVal >= 0 ? '+' : ''}${rpssVal.toFixed(3)}</code> | ` +
     `<code>d₅ = ${d5Mean.toFixed(2)}</code> (umbral P90 = <code>${d5Thr.toFixed(2)}</code>) | ` +
-    `RONI (SON 2026) = <code>+${block.roni_2026}</code>.`;
+    `RONI (SON 2026) = <code>+${roni26}</code>.`;
   $('mb').textContent = idxObj.X.length.toLocaleString('es');
   $('mv').textContent = cnt.toLocaleString('es');
   $('mt').textContent = ms.toFixed(2);
-  $('tech-info').textContent =
-    `Bloque int8 de ${block.n} (${block.n_celdas_distrito} celdas en el distrito, ${block.n_vecinos_esp} vecinas <=25 km). ` +
-    `El VP-Tree evitó ${Math.round(100 * (1 - cnt / Math.max(1, idxObj.X.length)))}% de comparaciones exactas.`;
+  $('tech-info').textContent = dataObj.isPointMode
+    ? `Consulta puntual vía API Open-Meteo (${dataObj.n}, ${dataObj.years.length} campañas anuales completas indexadas en VP-Tree en ${ms.toFixed(2)} ms; ${cnt} distancias calculadas).`
+    : `Bloque int8 de ${dataObj.n} (${dataObj.n_celdas_distrito} celdas en el distrito, ${dataObj.n_vecinos_esp} vecinas <=25 km). El VP-Tree evitó ${Math.round(100 * (1 - cnt / Math.max(1, idxObj.X.length)))}% de comparaciones exactas.`;
 
-  // Chips activos
   document.querySelectorAll('#cases button').forEach(b => b.classList.toggle('on', +b.dataset.yr === curYear));
   $('sy').value = curYear;
 
   const srcBadge = $('src');
-  if (offlineMode) {
+  if (dataObj.isPointMode) {
+    srcBadge.className = 'srcb';
+    srcBadge.textContent = `API en vivo (1981–${dataObj.latestDate}) · ${dataObj.n}`;
+  } else if (offlineMode) {
     srcBadge.className = 'srcb off';
-    srcBadge.textContent = `Modo sin conexión (${block.n})`;
+    srcBadge.textContent = `Modo sin conexión (${dataObj.n})`;
   } else {
     srcBadge.className = 'srcb';
-    srcBadge.textContent = `Historial real 1981–nov 2026 · ${block.n}`;
+    srcBadge.textContent = `Historial distrital 1981–nov 2026 · ${dataObj.n}`;
   }
 }
 
@@ -629,12 +880,13 @@ function evaluateDistrict() {
    ═══════════════════════════════════════════════════════════════ */
 
 function runBrowserBench() {
-  const block = BLOCK_CACHE[curDist] || OFFLINE_BLOCK;
-  const idxObj = buildCutVectors(block, curCut, -1);
+  const dataObj = activeDataObj();
+  const idxObj = buildCutVectors(dataObj, curCut, -1);
   const { X, tree } = idxObj;
   const n = X.length;
-  const k = 10;
-  const Q = Array.from({ length: 60 }, (_, i) => X[Math.floor(rng(i + 19)() * n)]);
+  const k = Math.min(10, n);
+  const qCount = Math.min(60, n);
+  const Q = Array.from({ length: qCount }, (_, i) => X[Math.floor(rng(i + 19)() * n)]);
 
   const brute = q => {
     const H = [];
@@ -666,10 +918,10 @@ function runBrowserBench() {
 
   const rec = h[2].reduce((s, res, j) =>
     s + res.filter(e => b[2][j].some(f => f[1] === e[1])).length, 0
-  ) / (Q.length * k);
+  ) / Math.max(1, Q.length * k);
 
   let html = `<table>
-    <thead><tr><th>Método (en ${curCut}D, N=${n})</th><th>ms/consulta</th><th>distancias</th><th>recall@10</th><th>construcción</th></tr></thead>
+    <thead><tr><th>Método (en ${curCut}D, N=${n})</th><th>ms/consulta</th><th>distancias</th><th>recall@${k}</th><th>construcción</th></tr></thead>
     <tbody>
       <tr><td>Fuerza bruta</td><td>${b[0].toFixed(3)}</td><td>${Math.round(b[1]).toLocaleString('es')}</td><td>100.0%</td><td>–</td></tr>
       <tr><td>VP-Tree propio</td><td>${v[0].toFixed(3)}</td><td>${Math.round(v[1]).toLocaleString('es')}</td><td>100.0%</td><td>rápido</td></tr>
@@ -692,20 +944,105 @@ function runBrowserBench() {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   6. SELECCIÓN E INICIALIZACIÓN
+   6. SELECCIÓN (DISTRITO / PUNTO EXACTO / GPS / CULTIVO) E INIT
    ═══════════════════════════════════════════════════════════════ */
 
+function setSourceMode(mode) {
+  sourceMode = mode;
+  $('src-dist').classList.toggle('on', mode === 'dist');
+  $('src-point').classList.toggle('on', mode === 'point');
+  const ps = $('point-status');
+  if (mode === 'dist') {
+    ps.style.display = 'none';
+    ps.className = 'point-banner';
+    curPointData = null;
+    if (lPointMarker && lMap && lMap.hasLayer(lPointMarker)) {
+      lMap.removeLayer(lPointMarker);
+    }
+  } else {
+    ps.style.display = 'block';
+    ps.className = 'point-banner';
+    ps.innerHTML = '📍 <b>Modo punto exacto activo:</b> haz clic sobre tu comunidad o chacra en el mapa real/satelital (o presiona «📡 Usar mi GPS»).';
+  }
+  paintMap();
+}
+
+function setCrop(cropKey) {
+  if (!CROPS[cropKey]) return;
+  curCrop = cropKey;
+  document.querySelectorAll('#crops .crop-btn').forEach(b => {
+    b.classList.toggle('on', b.dataset.crop === cropKey);
+  });
+  evaluateActive();
+}
+
 async function selectDistrict(id) {
+  setSourceMode('dist');
   curDist = id;
   markDistrict(id);
   const block = await loadDistrictBlock(id);
   if (offlineMode && id !== block.id) {
-    // Si estamos offline, usamos el distrito embebido
     curDist = block.id;
     markDistrict(curDist);
   }
   paintMap();
-  evaluateDistrict();
+  evaluateActive();
+}
+
+async function selectExactPoint(lat, lon, label = '') {
+  sourceMode = 'point';
+  $('src-dist').classList.remove('on');
+  $('src-point').classList.add('on');
+  markExactPoint(lat, lon, label);
+
+  const ps = $('point-status');
+  ps.style.display = 'block';
+  ps.className = 'point-banner loading';
+  ps.innerHTML = '📡 Consultando 45 años de historia diaria (ERA5-Land) y pronóstico de 7 días en Open-Meteo…';
+
+  try {
+    const pt = await consultarPuntoExacto(lat, lon, label);
+    curPointData = pt;
+    markExactPoint(pt.lat, pt.lon, pt.n);
+    ps.className = 'point-banner';
+    ps.innerHTML = `✅ <b>${pt.n}</b> listo · Datos reales hasta <b>${pt.latestDate}</b> + pronóstico 7 días indexado en VP-Tree.`;
+    if (curYear === 2026) {
+      curCut = Math.min(curCut, pt.rain_cur.length);
+    }
+    paintMap();
+    evaluateActive();
+  } catch (err) {
+    ps.className = 'point-banner err';
+    ps.innerHTML = `❌ No se pudo consultar este punto (${err.message}). Revisa tu conexión o usa un distrito.`;
+  }
+}
+
+function useGpsLocation() {
+  if (!navigator.geolocation) {
+    const ps = $('point-status');
+    ps.style.display = 'block';
+    ps.className = 'point-banner err';
+    ps.textContent = 'Tu navegador o dispositivo no soporta geolocalización GPS.';
+    return;
+  }
+  setSourceMode('point');
+  const ps = $('point-status');
+  ps.style.display = 'block';
+  ps.className = 'point-banner loading';
+  ps.textContent = '📡 Obteniendo tu ubicación GPS…';
+
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const { latitude, longitude } = pos.coords;
+      if (lMap) lMap.setView([latitude, longitude], 12);
+      selectExactPoint(latitude, longitude, 'Mi parcela (GPS)');
+    },
+    err => {
+      ps.className = 'point-banner err';
+      ps.textContent = `No se pudo leer tu GPS (${err.message}). Toca tu chacra directamente en el mapa.`;
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
 }
 
 async function init() {
@@ -727,13 +1064,12 @@ async function init() {
   ).join('');
 
   // Poblar selector de campañas (2026 + 1981..2025)
-  const yrOpts = ['<option value="2026">2026 (en curso · Sep–Nov)</option>'];
+  const yrOpts = ['<option value="2026">2026 (en curso)</option>'];
   for (let y = 2025; y >= 1981; y--) {
     yrOpts.push(`<option value="${y}">${y}–${String(y + 1).slice(-2)}</option>`);
   }
   $('sy').innerHTML = yrOpts.join('');
 
-  // Cargar utilidad, prelim_vs_final y benchmark en paralelo (tolerante a offline)
   const safeFetch = async url => {
     try { const r = await fetch(url); return r.ok ? await r.json() : null; }
     catch { return null; }
@@ -752,19 +1088,43 @@ async function init() {
     $('prelim-info').textContent = 'Disponible al ejecutar con servidor local o GitHub Pages.';
   }
 
-  // Eventos UI
+  // Eventos de cultivos, mapa y controles
+  document.querySelectorAll('#crops .crop-btn').forEach(btn => {
+    btn.onclick = () => setCrop(btn.dataset.crop);
+  });
+  $('src-dist').onclick = () => selectDistrict(curDist);
+  $('src-point').onclick = () => setSourceMode('point');
+  $('btn-gps').onclick = useGpsLocation;
+
   $('sd').onchange = e => selectDistrict(+e.target.value);
-  $('sy').onchange = e => { curYear = +e.target.value; evaluateDistrict(); };
-  $('sc').oninput  = e => { curCut = +e.target.value; paintMap(); evaluateDistrict(); };
+  $('sy').onchange = e => { curYear = +e.target.value; evaluateActive(); };
+  $('sc').oninput  = e => { curCut = +e.target.value; paintMap(); evaluateActive(); };
+
+  document.querySelectorAll('#stages .stage-btn').forEach(btn => {
+    btn.onclick = () => {
+      const targetCut = +btn.dataset.cut;
+      const dataObj = activeDataObj();
+      const max2026 = Math.max(3, (dataObj.isPointMode ? dataObj.rain_cur : dataObj.rain_2026).length);
+      if (curYear === 2026 && targetCut > max2026) {
+        // Permite ver etapas futuras (floración/cosecha) usando la última campaña cerrada
+        curYear = dataObj.years[dataObj.years.length - 1] || 2025;
+      }
+      curCut = targetCut;
+      paintMap();
+      evaluateActive();
+    };
+  });
+
   document.querySelectorAll('#cases button').forEach(btn => {
     btn.onclick = () => {
       curYear = +btn.dataset.yr;
       if (curYear === 2026) {
-        const blk = BLOCK_CACHE[curDist] || OFFLINE_BLOCK;
-        curCut = blk.rain_2026 ? blk.rain_2026.length : 9;
+        const dataObj = activeDataObj();
+        const curArr = dataObj.isPointMode ? dataObj.rain_cur : dataObj.rain_2026;
+        curCut = curArr ? Math.max(3, curArr.length) : 9;
         paintMap();
       }
-      evaluateDistrict();
+      evaluateActive();
     };
   });
 
@@ -789,15 +1149,14 @@ async function init() {
     setTimeout(runBrowserBench, 25);
   };
   $('btn-dl').onclick = () => {
-    const b = BLOCK_CACHE[curDist] || OFFLINE_BLOCK;
-    const blob = new Blob([JSON.stringify(b, null, 2)], { type: 'application/json' });
+    const dObj = activeDataObj();
+    const blob = new Blob([JSON.stringify(dObj, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `campanas_gemelas_${b.n.toLowerCase().replace(/\s+/g, '_')}.json`;
+    a.download = `campanas_gemelas_${dObj.n.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.json`;
     a.click();
   };
 
-  // Arrancar con el distrito del ejemplo offline (con señal útil) o Puno
   await selectDistrict(OFFLINE_BLOCK.id);
 }
 

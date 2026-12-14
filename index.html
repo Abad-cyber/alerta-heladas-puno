@@ -2,30 +2,97 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <title>Campañas Gemelas Puno · Apoyo para decisiones en el campo</title>
+  <title>Campañas Gemelas Puno · Tu parcela y 45 años de historia</title>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="css/estilo.css?v=4">
+  <link rel="stylesheet" href="css/estilo.css?v=5">
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
 <body>
   <header>
     <h1>Campañas Gemelas Puno</h1>
-    <p>Compara las lluvias de esta campaña en tu distrito con <b>45 años de historia real (1981–2026)</b> para ver qué pasó en años parecidos.</p>
+    <p>Toca <b>tu chacra exacta en el mapa satelital</b> o elige un distrito para comparar sus lluvias con <b>45 años reales (1981–2026)</b> y cuidar cada etapa de tu cultivo.</p>
     <div class="badges">
       <span id="src" class="srcb">Cargando datos de Puno…</span>
-      <span class="srcb warn">Guía histórica de apoyo · No reemplaza a SENAMHI</span>
+      <span class="srcb warn">Apoyo para decisiones de campo · No reemplaza a SENAMHI</span>
     </div>
   </header>
 
+  <!-- Selector visual de cultivo -->
+  <section class="crop-bar" id="crops" aria-label="Elige tu cultivo">
+    <button type="button" class="crop-btn on" data-crop="papa">
+      <span class="crop-ico">🥔</span>
+      <span><b>Papa</b><small>Sensible a sequía y helada</small></span>
+    </button>
+    <button type="button" class="crop-btn" data-crop="quinua">
+      <span class="crop-ico">🌾</span>
+      <span><b>Quinua</b><small>Resiste algo más, cuida floración</small></span>
+    </button>
+    <button type="button" class="crop-btn" data-crop="avena">
+      <span class="crop-ico">🌿</span>
+      <span><b>Avena / Cebada</b><small>Forraje y grano andino</small></span>
+    </button>
+    <button type="button" class="crop-btn" data-crop="pastos">
+      <span class="crop-ico">🦙</span>
+      <span><b>Pastos / Alpacas</b><small>Bofedales y reserva de forraje</small></span>
+    </button>
+  </section>
+
   <main>
+    <!-- Mapa interactivo real -->
+    <section class="pan" id="mp">
+      <div class="bar">
+        <div>
+          <b id="mn">Puno</b>
+          <span id="ms"></span>
+        </div>
+        <div class="zb" id="svg-zb">
+          <button type="button" id="zi" aria-label="Acercar">+</button>
+          <button type="button" id="zo" aria-label="Alejar">−</button>
+          <button type="button" id="zr" aria-label="Ver todo" title="Ver todo">⌂</button>
+        </div>
+      </div>
+
+      <div class="chips" style="margin:0 0 6px">
+        <button type="button" id="src-dist" class="grn on">🗺️ Ver por distrito</button>
+        <button type="button" id="src-point" class="grn">📍 Tocar punto exacto (API en vivo)</button>
+        <button type="button" id="btn-gps" class="sec">📡 Usar mi GPS</button>
+      </div>
+      <div class="chips" style="margin:0 0 6px">
+        <button type="button" id="mode-util" class="sec on">Dónde sí ayuda este método</button>
+        <button type="button" id="mode-2026" class="sec">Cómo está 2026 hoy</button>
+      </div>
+      <div class="chips" style="margin:0 0 8px">
+        <button type="button" id="base-osm" class="on">🗺️ Mapa real</button>
+        <button type="button" id="base-sat">🛰️ Satélite</button>
+        <button type="button" id="base-svg">📐 Simple (offline)</button>
+      </div>
+
+      <div class="wrap">
+        <div id="lmap" style="display:none;width:100%;height:500px;max-height:70vh"></div>
+        <svg id="map" role="img" aria-label="Mapa de los 109 distritos de Puno"></svg>
+        <div id="tip"></div>
+      </div>
+
+      <div id="point-status" class="point-banner" style="display:none"></div>
+      <div class="rl" id="map-leg"></div>
+      <div class="leg">
+        <span style="--c:#9a8a76">Provincias</span>
+        <span style="--c:#3d342c">Distritos (109)</span>
+        <span style="--c:var(--tq)">Lago Titicaca</span>
+      </div>
+      <p class="note">Activa <b>«📍 Tocar punto exacto»</b> y haz clic sobre tu comunidad o parcela en el mapa satelital para consultar ese lugar específico vía API.</p>
+    </section>
+
+    <!-- Selector de campaña y etapa del cultivo -->
     <section class="pan" id="pick">
-      <h2>1. Elige tu distrito y el momento del año</h2>
+      <h2>1. Tu campaña y etapa del cultivo</h2>
       <div id="today-banner" class="today-box"></div>
+
       <div class="grid2">
         <div>
-          <label for="sd">Distrito (o tócalo en el mapa)</label>
+          <label for="sd">Distrito (o toca cualquier punto en el mapa)</label>
           <select id="sd"></select>
         </div>
         <div>
@@ -34,7 +101,15 @@
         </div>
       </div>
 
-      <label for="sc">¿Hasta qué fecha miramos la lluvia? <b id="cut-lbl" style="color:var(--amb)">Fines de noviembre</b></label>
+      <label>Etapa del cultivo (toca una etapa o mueve la fecha):</label>
+      <div class="stages" id="stages">
+        <button type="button" class="stage-btn" data-cut="6"><b>🌱 Siembra</b><small>Sep – Oct</small></button>
+        <button type="button" class="stage-btn on" data-cut="9"><b>🌿 Brotación</b><small>Nov – Dic</small></button>
+        <button type="button" class="stage-btn" data-cut="15"><b>🌼 Floración</b><small>Ene – Feb</small></button>
+        <button type="button" class="stage-btn" data-cut="21"><b>🧺 Cosecha</b><small>Marzo</small></button>
+      </div>
+
+      <label for="sc">Fecha exacta revisada: <b id="cut-lbl" style="color:var(--amb)">Fines de noviembre</b></label>
       <input type="range" id="sc" min="3" max="21" step="1" value="9">
 
       <div class="chips" id="cases" aria-label="Ejemplos rápidos">
@@ -46,8 +121,19 @@
       </div>
     </section>
 
+    <!-- Tablero visual de 4 indicadores para el agricultor -->
+    <section class="pan" id="kpi">
+      <h2>2. Resumen rápido de tu parcela</h2>
+      <div class="kpi-grid" id="kpi-grid"></div>
+      <div id="fc7-wrap" style="display:none">
+        <h3>Pronóstico próximos 7 días en este punto exacto</h3>
+        <div class="fc7" id="fc7-grid"></div>
+      </div>
+    </section>
+
+    <!-- Resultado, control de confianza y guía de cultivo -->
     <section class="pan" id="res">
-      <h2>2. ¿Qué nos enseña la historia para tu zona?</h2>
+      <h2>3. ¿Qué nos enseña la historia para esta zona?</h2>
       <div id="conf-box" class="conf-box">
         <div class="conf-title">
           <b id="conf-head">Revisando historial…</b>
@@ -64,47 +150,9 @@
       </div>
     </section>
 
-    <section class="pan" id="mp">
-      <div class="bar">
-        <div>
-          <b id="mn">Puno</b>
-          <span id="ms"></span>
-        </div>
-        <div class="zb" id="svg-zb">
-          <button type="button" id="zi" aria-label="Acercar">+</button>
-          <button type="button" id="zo" aria-label="Alejar">−</button>
-          <button type="button" id="zr" aria-label="Ver todo" title="Ver todo">⌂</button>
-        </div>
-      </div>
-
-      <div class="chips" style="margin:0 0 6px">
-        <button type="button" id="mode-util" class="sec on">Dónde sí ayuda este método</button>
-        <button type="button" id="mode-2026" class="sec">Cómo está 2026 hoy</button>
-      </div>
-      <div class="chips" style="margin:0 0 8px">
-        <button type="button" id="base-osm" class="on">🗺️ Mapa real</button>
-        <button type="button" id="base-sat">🛰️ Satélite</button>
-        <button type="button" id="base-svg">📐 Simple (offline)</button>
-      </div>
-
-      <div class="wrap">
-        <div id="lmap" style="display:none;width:100%;height:520px;max-height:74vh"></div>
-        <svg id="map" role="img" aria-label="Mapa de los 109 distritos de Puno"></svg>
-        <div id="tip"></div>
-      </div>
-
-      <div class="rl" id="map-leg"></div>
-      <div class="leg">
-        <span style="--c:#9a8a76">Provincias</span>
-        <span style="--c:#3d342c">Distritos (109)</span>
-        <span style="--c:var(--tq)">Lago Titicaca</span>
-      </div>
-      <p class="note">Toca cualquier distrito del mapa para ver sus campañas pasadas más parecidas.</p>
-    </section>
-
     <section class="pan" id="chrt">
-      <h2>3. Lluvia por tramos de 10 días (septiembre a mayo)</h2>
-      <svg id="chart-dek" class="svg-chart" role="img" aria-label="Gráfico de lluvia por tramos de 10 días"></svg>
+      <h2>4. Lluvia cada 10 días (septiembre a mayo)</h2>
+      <svg id="chart-dek" class="svg-chart" role="img" aria-label="Gráfico de lluvia cada 10 días"></svg>
       <div class="leg" style="margin-top:8px">
         <span style="--c:var(--amb)">Campaña elegida (barras)</span>
         <span style="--c:var(--bone)">Promedio normal (línea blanca)</span>
@@ -115,7 +163,7 @@
     </section>
 
     <section class="pan" id="twn">
-      <h2>4. Los años pasados que más se parecen</h2>
+      <h2>5. Los años pasados que más se parecen</h2>
       <table>
         <thead>
           <tr><th>Campaña</th><th>Clima del año</th><th>Parecido</th><th>Cómo siguió</th><th>Pausa seca</th></tr>
@@ -126,10 +174,10 @@
     </section>
 
     <details class="pan" id="tech">
-      <summary>Para técnicos e investigadores (métricas, VP-Tree / HNSW y datos)</summary>
+      <summary>Para técnicos e investigadores (árboles VP-Tree / HNSW, API y métricas)</summary>
       <div id="tech-rules-detail" class="note" style="margin-bottom:10px"></div>
       <div class="met">
-        <div><b id="mb">–</b><span>vectores en el bloque</span></div>
+        <div><b id="mb">–</b><span>vectores administrados</span></div>
         <div><b id="mv">–</b><span>distancias, VP-Tree</span></div>
         <div><b id="mt">–</b><span>ms en navegador</span></div>
       </div>
@@ -137,7 +185,7 @@
 
       <div class="chips">
         <button type="button" id="btn-bench">Medir VP-Tree vs HNSW aquí</button>
-        <button type="button" id="btn-dl" class="sec">Descargar datos del distrito (JSON)</button>
+        <button type="button" id="btn-dl" class="sec">Descargar datos (JSON)</button>
       </div>
       <div id="bo" style="margin-top:10px"></div>
 
@@ -147,10 +195,10 @@
   </main>
 
   <footer>
-    <b>Fuentes:</b> Lluvias satelitales CHIRPS v3.0 (1981–noviembre 2026) · Índices El Niño de NOAA · Límites Natural Earth.<br>
-    <b>Aviso:</b> Herramienta informativa de apoyo a decisiones basada en historial local. <b>No predice cosechas, no es pronóstico oficial y no reemplaza a SENAMHI.</b>
+    <b>Fuentes:</b> CHIRPS v3.0 (5 km por distrito) · Open-Meteo Archive ERA5-Land & Forecast (consulta puntual en vivo) · Índices El Niño NOAA · Mapas OpenStreetMap / Esri.<br>
+    <b>Aviso:</b> Herramienta visual de apoyo para decisiones agrícolas. <b>No predice cosechas, no es pronóstico oficial y no reemplaza a SENAMHI.</b>
   </footer>
 
-  <script type="module" src="js/app.js?v=4"></script>
+  <script type="module" src="js/app.js?v=5"></script>
 </body>
 </html>
