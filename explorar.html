@@ -39,10 +39,13 @@
         <p id="conf-why" class="note"></p>
         <div id="rules" class="rules"></div>
         <div id="prob-wrap" style="margin-top:14px">
-          <h3>En los años más parecidos, ¿cómo vinieron los siguientes 2 meses?</h3>
+          <h3>Probabilidad orientativa para los siguientes 2 meses</h3>
           <div id="prob-bars" class="dist-grid"></div>
+          <p id="prob-raw" class="note"></p>
           <p id="dry-summary" class="note"></p>
         </div>
+        <p id="reg-note" class="note" style="display:none"></p>
+        <p id="honest-note" class="note"></p>
         <div id="agro-guide" class="agro-box"></div>
       </div>
     </section>
@@ -61,7 +64,7 @@
       </div>
 
       <div class="chips" style="margin:0 0 6px">
-        <button type="button" id="mode-util" class="sec on">Dónde sí ayuda este método</button>
+        <button type="button" id="mode-util" class="sec on">Dónde hubo señal en la historia</button>
         <button type="button" id="mode-2026" class="sec">Cómo está 2026 hoy</button>
       </div>
       <div class="chips" style="margin:0 0 8px">
@@ -125,6 +128,7 @@
         <div><b id="mt">–</b><span>ms en navegador</span></div>
       </div>
       <p class="note" id="tech-info"></p>
+      <div id="tech-val"></div>
 
       <div class="chips">
         <button type="button" id="btn-bench">Medir VP-Tree, MVP-Tree, BKT y HNSW aquí</button>

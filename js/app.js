@@ -70,6 +70,8 @@ function renderTodayBanner(latestDekCount = 9) {
 const $ = id => document.getElementById(id);
 
 let UTIL_DATA   = null;      // data/utilidad_puno.json
+let VAL_DATA = null, REG_DATA = null;   // validación honesta y registro prospectivo 2026-27
+const ALPHA_GEMELAS = 0.25;           // probabilidad publicada = 25 % años parecidos + 75 % tasa base (ver scripts/07_validacion_honesta.py)
 let PRELIM_DATA = null;      // data/prelim_vs_final.json
 let BENCH_DATA  = null;      // data/benchmark_campanas.json
 let curDist     = 0;         // id de distrito actual
@@ -179,8 +181,8 @@ function districtTooltipText(id) {
     const ci = Math.max(0, Math.min(18, curCut - 3));
     const rpss = ud.rpss_por_corte[ci];
     extra = mapMode === 'util'
-      ? (rpss > 0 ? ' · Campañas parecidas claras' : ' · Pocas coincidencias')
-      : (ud.corte_9_en_rango_2026 ? (ud.corte_9_util ? ' · Campañas parecidas claras' : ' · Pocas coincidencias') : ' · Año fuera de lo común');
+      ? (rpss > 0 ? ' · Señal histórica' : ' · Sin señal útil')
+      : (ud.corte_9_en_rango_2026 ? (ud.corte_9_util ? ' · Señal histórica' : ' · Sin señal útil') : ' · Año fuera de lo común');
   }
   return `<b>${g.n}</b> · ${g.p}${extra}`;
 }
@@ -338,8 +340,8 @@ function setupMapEvents() {
         const ci = Math.max(0, Math.min(18, curCut - 3));
         const rpss = ud.rpss_por_corte[ci];
         extra = mapMode === 'util'
-          ? (rpss > 0 ? ' · Campañas parecidas claras' : ' · Pocas coincidencias')
-          : (ud.corte_9_en_rango_2026 ? (ud.corte_9_util ? ' · Campañas parecidas claras' : ' · Pocas coincidencias') : ' · Año fuera de lo común');
+          ? (rpss > 0 ? ' · Señal histórica' : ' · Sin señal útil')
+          : (ud.corte_9_en_rango_2026 ? (ud.corte_9_util ? ' · Señal histórica' : ' · Sin señal útil') : ' · Año fuera de lo común');
       }
       tip.innerHTML = `${g.n} <i>· ${g.p}${extra}</i>`;
       tip.style.display = 'block';
@@ -376,14 +378,14 @@ function paintMap() {
   if (mapMode === 'util') {
     $('map-leg').innerHTML = `
       <span>En ${friendlyCutName(curCut).toLowerCase()}:</span>
-      <i style="background:rgba(217,85,63,.50)"></i><span>Pocas coincidencias</span>
+      <i style="background:rgba(217,85,63,.50)"></i><span>Sin señal útil</span>
       <i style="background:rgba(242,165,65,.50)"></i><span>Algunas coincidencias</span>
       <i style="background:rgba(63,208,201,.75)"></i><span>Coincidencias claras</span>`;
   } else {
     $('map-leg').innerHTML = `
       <span>Campaña 2026 (hasta noviembre):</span>
-      <i style="background:rgba(111,199,122,.72)"></i><span>Campañas parecidas claras</span>
-      <i style="background:rgba(242,165,65,.45)"></i><span>Pocas coincidencias</span>
+      <i style="background:rgba(111,199,122,.72)"></i><span>Señal histórica</span>
+      <i style="background:rgba(242,165,65,.45)"></i><span>Sin señal útil</span>
       <i style="background:rgba(217,85,63,.70)"></i><span>Año fuera de lo común</span>`;
   }
 }
@@ -536,8 +538,8 @@ function evaluateDistrict() {
   if (allPass) {
     $('conf-head').textContent = `Hay campañas parecidas en ${block.n}`;
     pill.className = 'pill ok';
-    pill.textContent = 'Evidencia útil';
-    $('conf-why').textContent = `Para la campaña ${campTxt} hasta ${fechaTxt.toLowerCase()}, encontramos ${analogs.length} años pasados comparables que sí ayudan a orientar expectativas frente a un año normal.`;
+    pill.textContent = 'Señal histórica';
+    $('conf-why').textContent = `Para la campaña ${campTxt} hasta ${fechaTxt.toLowerCase()}, encontramos ${analogs.length} años pasados comparables. Son contexto histórico para conversar y planificar, no un pronóstico confirmado.`;
     $('prob-wrap').style.display = 'block';
   } else {
     $('conf-head').textContent = `Pocas coincidencias en ${block.n}`;
@@ -563,7 +565,10 @@ function evaluateDistrict() {
 
   // Probabilidades vs tasa base + racha seca esperada en días
   const baseRate = block.base_rate[ci];
-  renderProbBars($('prob-bars'), probs, baseRate);
+  const probsCal = probs.map((p, i) => ALPHA_GEMELAS * p + (1 - ALPHA_GEMELAS) * baseRate[i]);
+  renderProbBars($('prob-bars'), probsCal, baseRate);
+  $('prob-raw').textContent = `Años parecidos sin ajustar: ${probs.map(p => Math.round(p * 100) + '%').join(' · ')} (menos · normal · más lluvia). Se mezclan con lo habitual porque, probados con años anteriores, los años parecidos solos exageran.`;
+  renderHonesto(block, is2026, probsCal, allPass);
   const avgDry = analogs.reduce((s, a, i) => s + a.dry * (weights[i] / wSum), 0);
   const maxDry = Math.max(...analogs.slice(0, 5).map(a => a.dry));
   $('dry-summary').textContent = `Pausas secas en los siguientes 2 meses: promedio ~${Math.round(avgDry * 10)} días seguidos (hasta ${maxDry * 10} días en los casos más parecidos).`;
@@ -632,6 +637,40 @@ function evaluateDistrict() {
     srcBadge.className = 'srcb';
     srcBadge.textContent = `Historial real 1981–nov 2026 · ${block.n}`;
   }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   4b. HONESTIDAD CIENTÍFICA: validación walk-forward, calibración y registro prospectivo
+   ═══════════════════════════════════════════════════════════════ */
+
+function fmtS(v) { return (v >= 0 ? '+' : '') + v.toFixed(3).replace('.', ','); }
+
+function renderHonesto(block, is2026, probsCal, allPass) {
+  const cw = VAL_DATA && VAL_DATA.control_walk_forward;
+  const wf = cw ? `${fmtS(cw.control_walk_forward.rpss)} (IC 95 %: ${fmtS(cw.control_walk_forward.ic[0])} a ${fmtS(cw.control_walk_forward.ic[1])})` : 'cercano a 0';
+  $('honest-note').innerHTML = `<b>Cómo leer esto:</b> son años reales parecidos, no una predicción. Al probar el método solo con años anteriores, no superó a la lluvia habitual de siempre (RPSS ${wf}). Por eso las barras mezclan lo observado en años parecidos con lo habitual.`;
+  const reg = $('reg-note');
+  const e = REG_DATA && REG_DATA.distritos && REG_DATA.distritos.find(d => d.id === block.id);
+  if (is2026 && curCut === 9 && e) {
+    const p = e.p_publicada.map(v => Math.round(v * 100) + '%').join(' · ');
+    reg.style.display = 'block';
+    reg.innerHTML = `📌 <b>Registro 2026-27 (${REG_DATA.creado})</b>, huella SHA-256 <code>${REG_DATA.sha256.slice(0, 12)}…</code>: ${p} (menos · normal · más lluvia). ${e.pasa_control ? '' : 'Este distrito no pasa el control: se registra igual para comprobar si el control acierta al callar. '}Se evaluará con CHIRPS de diciembre a enero, sin poder ajustarlo después.`;
+  } else {
+    reg.style.display = 'none';
+  }
+}
+
+function renderValidacion() {
+  const box = $('tech-val');
+  if (!box || !VAL_DATA) return;
+  const m = VAL_DATA.metricas, cw = VAL_DATA.control_walk_forward, rs = VAL_DATA.racha_seca_3dec;
+  const rows = [['Control con todos los años (optimista)', cw.control_en_muestra.rpss], ['Control walk-forward (honesto)', cw.control_walk_forward.rpss],
+    ['Euclidiana (actual)', m.euc.rpss], ['Correlación', m.correlacion.rpss], ['Mahalanobis', m.mahalanobis.rpss], ['Con peso reciente', m.recencia.rpss],
+    ['Euclidiana + RONI', m['euc+RONI'].rpss], ['Persistencia', m.persistencia.rpss], ['Solo RONI', m['solo-RONI'].rpss], ['Mezcla 25 % años parecidos + 75 % habitual (publicada)', m['analogos25+clim75'].rpss]];
+  const rel = VAL_DATA.confiabilidad_lluvia_baja.analogos_crudo.map(r => `${Math.round(r[0] * 100)}% → ${Math.round(r[1] * 100)}%`).join(' · ');
+  box.innerHTML = `<h3 style="margin:14px 0 6px">Validación honesta (cortes 9–21, 109 distritos, 45 campañas)</h3>
+    <table class="t"><tr><th>Método</th><th>RPSS vs climatología</th></tr>${rows.map(r => `<tr><td>${r[0]}</td><td><code>${fmtS(r[1])}</code></td></tr>`).join('')}</table>
+    <p class="note">RPSS &gt; 0 = mejor que decir siempre «lo habitual». Ningún método supera a la climatología; la mezcla publicada nunca es peor. Probabilidad de lluvia baja, pronosticada → observada: ${rel}. Racha seca ≥ 3 décadas: BSS ${fmtS(rs.brier_skill)}.</p>`;
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -763,11 +802,14 @@ async function init() {
     try { const r = await fetch(url); return r.ok ? await r.json() : null; }
     catch { return null; }
   };
-  [UTIL_DATA, PRELIM_DATA, BENCH_DATA] = await Promise.all([
+  [UTIL_DATA, PRELIM_DATA, BENCH_DATA, VAL_DATA, REG_DATA] = await Promise.all([
     safeFetch('data/utilidad_puno.json'),
     safeFetch('data/prelim_vs_final.json'),
-    safeFetch('data/benchmark_campanas.json')
+    safeFetch('data/benchmark_campanas.json'),
+    safeFetch('data/validacion_honesta.json'),
+    safeFetch('data/registro_prospectivo_2026.json')
   ]);
+  renderValidacion();
 
   if (PRELIM_DATA && PRELIM_DATA.comparacion_puno_2026) {
     $('prelim-info').innerHTML = PRELIM_DATA.comparacion_puno_2026.map(x =>

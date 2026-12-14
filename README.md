@@ -18,6 +18,18 @@ Sistema gratuito de **apoyo a la toma de decisiones agrícolas** para los **109 
 
 ---
 
+## Validación honesta y mejoras del prototipo (diciembre 2026)
+
+Resultado principal: **probado solo con años anteriores (walk-forward), el control de confianza no superó a la climatología** (RPSS −0,006, IC 95 %: −0,022 a +0,010; en muestra daba +0,037, es decir, había optimismo de selección). Ninguna métrica de similitud probada (euclidiana, correlación, Mahalanobis, peso reciente, +RONI) ni «solo El Niño» supera a la climatología.
+
+Cambios en la app (`explorar.html`, `js/app.js`):
+- Probabilidad publicada = **25 % años parecidos + 75 % tasa base** (calibrada; las gemelas crudas sobreestiman: 87 % pronosticado → 60 % observado).
+- Etiqueta «Señal histórica» en lugar de «Evidencia útil», y aviso «cómo leer esto» con el resultado walk-forward.
+- **Registro prospectivo 2026-27** (`data/registro_prospectivo_2026.json`, huella SHA-256): se muestra en cada distrito con corte a fines de noviembre y se evaluará con CHIRPS de diciembre a enero.
+- Panel técnico y `datos.html` con la validación y el benchmark contra FAISS y hnswlib (148 050 vectores reales únicos).
+
+Scripts: `scripts/07_validacion_honesta.py`, `scripts/08_benchmark_librerias.py` (`pip install faiss-cpu hnswlib`), `scripts/09_registro_prospectivo.py`. Resultados en `data/validacion_honesta.json` y `data/benchmark_librerias.json`.
+
 ## Resultados medidos
 
 ### Evaluación *leave-one-year-out* (45 campañas: 1981–2025)
