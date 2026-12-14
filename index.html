@@ -1,11 +1,61 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Inicio · Campañas Gemelas Puno</title><meta name="viewport" content="width=device-width,initial-scale=1"><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"><script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script><link rel="stylesheet" href="css/sitio.css?v=10"></head><body class="site"><section class="hero2"><div class="cont"><div>
-<p class="eyebrow">Lluvia satelital · 45 años de historia · Región Puno</p>
-<h1>Aprende de las campañas que ya vivió tu distrito</h1>
-<p class="lead">Busca en 45 años de datos satelitales las campañas que más se parecieron a la actual y mira cómo siguieron, sobre imágenes reales de tu zona.</p>
-<div class="quick"><label for="qd">Ve directo a tu distrito</label><select id="qd"><option>Cargando…</option></select></div>
-<a class="btn1" href="explorar.html">Abrir el explorador →</a><a class="btn2" href="simulador.html">Ver el simulador</a></div>
-<div class="visual"><div class="map" id="heromap"></div><div class="chip" style="left:-18px;bottom:34px"><b>45 años</b>de lluvia, 1981–2026</div><div class="chip" style="right:-14px;top:28px"><b>2 272</b>celdas de 5 km</div></div></div></section>
-<section class="blk alt"><div class="cont"><h2>Cómo funciona</h2><p class="sub">Tres pasos, sin estadística.</p><div class="grid3">
-<div class="card"><div class="num">1</div><h3>Eliges tu distrito</h3><p>Desde el mapa o la lista, y la fecha hasta la que quieres mirar la lluvia de esta campaña.</p></div>
-<div class="card"><div class="num">2</div><h3>Buscamos campañas gemelas</h3><p>Comparamos la lluvia acumulada con 45 años de historia de tu zona y sus vecinas.</p></div>
-<div class="card"><div class="num">3</div><h3>Ves qué pasó después</h3><p>Los dos meses siguientes en esos años, celda por celda sobre imagen satelital.</p></div></div></div></section><script src="js/sitio.js?v=6"></script></body></html>
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Inicio · Campañas Gemelas Puno</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="css/sitio.css?v=11">
+</head>
+<body class="site">
+  <section class="hero2">
+    <div class="cont">
+      <div>
+        <p class="eyebrow">Tu chacra exacta o distrito · 45 años de historia + API en vivo · Puno</p>
+        <h1>Cuida tu cultivo comparando tu zona con 45 años reales de lluvias y heladas</h1>
+        <p class="lead">Elige tu cultivo, toca cualquier punto exacto en el mapa satelital (o usa tu GPS) y descubre en segundos a qué años pasados se parece esta campaña, la humedad de tu suelo y el riesgo de heladas de los próximos 7 días.</p>
+        <div class="quick">
+          <label for="qd">Ve directo a un distrito (o toca tu parcela en el mapa)</label>
+          <select id="qd"><option>Cargando…</option></select>
+        </div>
+        <a class="btn1" href="explorar.html?modo=punto">📍 Consultar mi punto exacto →</a>
+        <a class="btn2" href="explorar.html">Explorar 109 distritos</a>
+        <a class="btn2" href="simulador.html">Ver simulador</a>
+      </div>
+      <div class="visual">
+        <div class="map" id="heromap"></div>
+        <div class="chip" style="left:-18px;bottom:34px"><b>1981–2026</b>45 años + API en vivo</div>
+        <div class="chip" style="right:-14px;top:28px"><b>4 cultivos</b>Papa · Quinua · Forraje</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="blk alt">
+    <div class="cont">
+      <h2>La idea en 3 pasos simples</h2>
+      <p class="sub">Pensado para productores y técnicos de campo en Puno: decisiones prácticas por etapa del cultivo, sin jerga estadística ni servidores de pago.</p>
+      <div class="grid3">
+        <div class="card">
+          <div class="num">1</div>
+          <h3>Eliges tu cultivo y tu chacra</h3>
+          <p>Selecciona papa, quinua, avena/cebada o pastos y marca tu parcela exacta en el mapa satelital, con tu GPS o eligiendo uno de los 109 distritos.</p>
+        </div>
+        <div class="card">
+          <div class="num">2</div>
+          <h3>Motor de búsqueda histórica</h3>
+          <p>Nuestros árboles métricos (<code>VP-Tree</code>, <code>MVP-Tree</code>, <code>BKT</code>) organizan 45 años de lluvia real en tu navegador para encontrar las campañas gemelas al instante.</p>
+        </div>
+        <div class="card">
+          <div class="num">3</div>
+          <h3>Alertas y tendencia por etapa</h3>
+          <p>Ves humedad actual del suelo, riesgo de heladas a 7 días, pausas secas esperadas y cómo siguieron los 2 meses posteriores en los años más parecidos.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script src="js/sitio.js?v=6"></script>
+</body>
+</html>

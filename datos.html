@@ -1,14 +1,107 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Datos · Campañas Gemelas Puno</title><meta name="viewport" content="width=device-width,initial-scale=1"><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="css/sitio.css?v=10"></head><body class="site"><header class="pagehead"><div class="cont"><h1>Datos y fuentes</h1><p>Todo sale de datos abiertos. Los últimos días de noviembre de 2026 son preliminares, por eso el último tramo completo es «fines de noviembre».</p></div></header>
-<section class="blk"><div class="cont"><table class="t"><tr><th>Dato</th><th>Fuente</th><th>Detalle</th></tr>
-<tr><td>Lluvia</td><td>CHIRPS v3.0 (Climate Hazards Center, UC Santa Barbara)</td><td>Satélite + estaciones, cada 10 días, celdas de ~5 km, 1981–2026</td></tr>
-<tr><td>El Niño / La Niña</td><td>NOAA Climate Prediction Center</td><td>Índices RONI y ONI</td></tr>
-<tr><td>Límites de distritos</td><td>Natural Earth</td><td>Contornos del mapa</td></tr>
-<tr><td>Imagen satelital</td><td>Esri World Imagery · NASA GIBS (VIIRS)</td><td>Fondo del mapa y fotos de nubes</td></tr></table></div></section><section class="blk alt"><div class="cont"><h2>Validación honesta y benchmark</h2><p class="sub">Medimos el método contra la lluvia habitual y contra librerías de referencia. Los números salen de <code>data/validacion_honesta.json</code> y <code>data/benchmark_librerias.json</code>.</p><div id="valbox"><p class="sub">Cargando…</p></div></div></section><script>
-(async()=>{const g=async u=>{try{const r=await fetch(u);return r.ok?await r.json():null}catch{return null}};const[v,b,r]=await Promise.all([g('data/validacion_honesta.json'),g('data/benchmark_librerias.json'),g('data/registro_prospectivo_2026.json')]);const box=document.getElementById('valbox');if(!v){box.innerHTML='<p class="sub">Abre esta página con conexión al sitio para ver los resultados.</p>';return}
-const f=x=>(x>=0?'+':'')+x.toFixed(3).replace('.',','),c=v.control_walk_forward,m=v.metricas;
-let h='<table class="t"><tr><th>Prueba (RPSS frente a «lo habitual»)</th><th>Resultado</th></tr>'+
-[['Control con todos los años (optimista)',f(c.control_en_muestra.rpss)],['Control decidiendo solo con años anteriores',f(c.control_walk_forward.rpss)+' (IC 95 %: '+f(c.control_walk_forward.ic[0])+' a '+f(c.control_walk_forward.ic[1])+')'],['Distancia euclidiana (actual)',f(m.euc.rpss)],['Correlación / Mahalanobis / peso reciente',f(m.correlacion.rpss)+' / '+f(m.mahalanobis.rpss)+' / '+f(m.recencia.rpss)],['Solo El Niño (RONI)',f(m['solo-RONI'].rpss)],['Mezcla publicada: 25 % años parecidos + 75 % habitual',f(m['analogos25+clim75'].rpss)]].map(a=>'<tr><td>'+a[0]+'</td><td><code>'+a[1]+'</code></td></tr>').join('')+'</table><p class="sub">Ningún método supera a la lluvia habitual; por eso se publica la mezcla y las campañas parecidas se presentan como contexto histórico.</p>';
-if(b){h+='<h3>Búsqueda: '+b.n_vectores_unicos.toLocaleString('es')+' vectores reales, k = 10 (ms por consulta · recall)</h3><table class="t"><tr><th>Método</th>'+Object.keys(b.resultados).map(k=>'<th>'+k+'D</th>').join('')+'</tr>';const names=b.resultados[Object.keys(b.resultados)[0]].map(x=>x[0]);names.forEach((n,i)=>{h+='<tr><td>'+n+'</td>'+Object.keys(b.resultados).map(k=>{const x=b.resultados[k][i];return'<td>'+x[1]+' ms · '+x[2]+'</td>'}).join('')+'</tr>'});h+='</table>'}
-if(r)h+='<p class="sub">📌 Pronóstico 2026-27 registrado el '+r.creado+' (SHA-256 <code>'+r.sha256.slice(0,16)+'…</code>) para '+r.distritos.length+' distritos; se evaluará con CHIRPS de diciembre a enero.</p>';
-box.innerHTML=h})();</script>
-<script src="js/sitio.js?v=6"></script></body></html>
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Datos · Campañas Gemelas Puno</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/sitio.css?v=11">
+</head>
+<body class="site">
+  <header class="pagehead">
+    <div class="cont">
+      <h1>Datos, APIs en vivo y fuentes abiertas</h1>
+      <p>El sistema combina bloques históricos precalculados por distrito (CHIRPS v3.0) con consultas puntuales en tiempo real vía Open-Meteo (ERA5-Land + pronóstico 7 días) para cualquier coordenada que toques en el mapa.</p>
+    </div>
+  </header>
+
+  <section class="blk">
+    <div class="cont">
+      <table class="t">
+        <tr><th>Dato / Servicio</th><th>Fuente / API</th><th>Uso en el proyecto</th></tr>
+        <tr>
+          <td>Historial puntual en vivo (1981–hoy)</td>
+          <td><b>Open-Meteo Historical Weather API</b> (ERA5-Land ~11 km, CORS abierto)</td>
+          <td>Lluvia diaria, temperaturas mínima/máxima y humedad superficial del suelo (0–7 cm) para cualquier punto exacto o GPS tocado en el mapa.</td>
+        </tr>
+        <tr>
+          <td>Pronóstico y heladas (7 días)</td>
+          <td><b>Open-Meteo Forecast API</b></td>
+          <td>Mínimas nocturnas, lluvia próxima y humedad del suelo actual para alertar heladas según el cultivo elegido.</td>
+        </tr>
+        <tr>
+          <td>Lluvia histórica distrital (1981–2026)</td>
+          <td><b>CHIRPS v3.0</b> (Climate Hazards Center, UC Santa Barbara)</td>
+          <td>Satélite + estaciones cada 10 días en celdas de ~5 km, comprimido en bloques <code>int8</code> para los 109 distritos de Puno y modo sin conexión.</td>
+        </tr>
+        <tr>
+          <td>El Niño / La Niña</td>
+          <td><b>NOAA</b> Climate Prediction Center</td>
+          <td>Índices RONI y ONI para contextualizar cada campaña gemela histórica.</td>
+        </tr>
+        <tr>
+          <td>Mapa satelital, límites y nubes</td>
+          <td><b>Esri World Imagery · OpenStreetMap · NASA GIBS (VIIRS) · Natural Earth</b></td>
+          <td>Ubicación precisa de chacras, contornos distritales y capa satelital de nubosidad reciente.</td>
+        </tr>
+      </table>
+    </div>
+  </section>
+
+  <section class="blk alt">
+    <div class="cont">
+      <h2>Validación honesta y benchmark de árboles métricos</h2>
+      <p class="sub">Medimos la utilidad real frente a decir siempre «lo habitual» y comparamos nuestros índices métricos en navegador y Python (<code>VP-Tree</code>, <code>MVP-Tree</code>, <code>BKT</code> y <code>HNSW</code>). Fuente: <code>data/validacion_honesta.json</code> y <code>data/benchmark_librerias.json</code>.</p>
+      <div id="valbox"><p class="sub">Cargando…</p></div>
+    </div>
+  </section>
+
+  <script>
+    (async () => {
+      const g = async u => {
+        try { const r = await fetch(u); return r.ok ? await r.json() : null; }
+        catch { return null; }
+      };
+      const [v, b, r] = await Promise.all([
+        g('data/validacion_honesta.json'),
+        g('data/benchmark_librerias.json'),
+        g('data/registro_prospectivo_2026.json')
+      ]);
+      const box = document.getElementById('valbox');
+      if (!v) {
+        box.innerHTML = '<p class="sub">Abre esta página con conexión al sitio para ver los resultados.</p>';
+        return;
+      }
+      const f = x => (x >= 0 ? '+' : '') + x.toFixed(3).replace('.', ',');
+      const c = v.control_walk_forward, m = v.metricas;
+      let h = '<table class="t"><tr><th>Prueba (RPSS frente a «lo habitual»)</th><th>Resultado</th></tr>' +
+        [
+          ['Control con todos los años (optimista)', f(c.control_en_muestra.rpss)],
+          ['Control decidiendo solo con años anteriores', f(c.control_walk_forward.rpss) + ' (IC 95 %: ' + f(c.control_walk_forward.ic[0]) + ' a ' + f(c.control_walk_forward.ic[1]) + ')'],
+          ['Distancia euclidiana (actual)', f(m.euc.rpss)],
+          ['Correlación / Mahalanobis / peso reciente', f(m.correlacion.rpss) + ' / ' + f(m.mahalanobis.rpss) + ' / ' + f(m.recencia.rpss)],
+          ['Solo El Niño (RONI)', f(m['solo-RONI'].rpss)],
+          ['Mezcla publicada: 25 % años parecidos + 75 % habitual', f(m['analogos25+clim75'].rpss)]
+        ].map(a => '<tr><td>' + a[0] + '</td><td><code>' + a[1] + '</code></td></tr>').join('') +
+        '</table><p class="sub">Las campañas gemelas se muestran como contexto histórico honesto, y el panel de confianza avisa «Sin señal útil» cuando el pasado no anticipa bien esa zona.</p>';
+      if (b) {
+        h += '<h3>Búsqueda: ' + b.n_vectores_unicos.toLocaleString('es') + ' vectores reales, k = 10 (ms por consulta · recall)</h3><table class="t"><tr><th>Método</th>' +
+          Object.keys(b.resultados).map(k => '<th>' + k + 'D</th>').join('') + '</tr>';
+        const names = b.resultados[Object.keys(b.resultados)[0]].map(x => x[0]);
+        names.forEach((n, i) => {
+          h += '<tr><td>' + n + '</td>' + Object.keys(b.resultados).map(k => {
+            const x = b.resultados[k][i];
+            return '<td>' + x[1] + ' ms · ' + x[2] + '</td>';
+          }).join('') + '</tr>';
+        });
+        h += '</table>';
+      }
+      if (r) {
+        h += '<p class="sub">📌 Pronóstico 2026-27 registrado el ' + r.creado + ' (SHA-256 <code>' + r.sha256.slice(0, 16) + '…</code>) para ' + r.distritos.length + ' distritos; se evaluará con CHIRPS de diciembre a enero.</p>';
+      }
+      box.innerHTML = h;
+    })();
+  </script>
+  <script src="js/sitio.js?v=6"></script>
+</body>
+</html>

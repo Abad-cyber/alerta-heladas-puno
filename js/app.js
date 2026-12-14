@@ -1222,8 +1222,12 @@ async function init() {
     a.click();
   };
 
-  const qd = parseInt(new URLSearchParams(location.search).get('d'), 10);
+  const params = new URLSearchParams(location.search);
+  const qd = parseInt(params.get('d'), 10);
   await selectDistrict(Number.isInteger(qd) && qd >= 0 && qd < G.dist.length ? qd : OFFLINE_BLOCK.id);
+  if (params.get('modo') === 'punto') {
+    setSourceMode('point');
+  }
 }
 
 document.addEventListener('DOMContentLoaded', init);
