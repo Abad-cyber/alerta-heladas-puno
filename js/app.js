@@ -9,6 +9,11 @@
  */
 
 import { build, knn, dist, resetCounter, getCounter } from './vptree.js';
+import { renderZona } from './zona.js';
+import { nasaTpl } from './nasa.js';
+import { renderHermanos } from './huellas.js';
+import { build as buildMvpt, knn as knnMvpt } from './mvpt.js';
+import { build as buildBkt, range as rangeBkt, toTercile, hamming, resetBktCounter, getBktCounter } from './bkt.js';
 import { hnsw }                                       from './hnsw.js';
 import { G }                                          from './mapa.js';
 import { dekLabel, renderDecadalChart, renderProbBars } from './graficos.js';
@@ -70,7 +75,7 @@ let BENCH_DATA  = null;      // data/benchmark_campanas.json
 let curDist     = 0;         // id de distrito actual
 let curYear     = 2026;      // año de campaña consultado (1981..2025 o 2026)
 let curCut      = 9;         // dimensión/corte actual (3..21; en 2026 máx 9)
-let mapMode     = 'util';    // 'util' | '2026'
+let mapMode     = '2026';    // 'util' | '2026'
 let baseMode    = 'osm';     // 'osm' | 'sat' | 'svg'
 let offlineMode = false;
 let lMap        = null;
@@ -94,7 +99,7 @@ function cropStageGuide(cut) {
       foco: 'Etapa clave de nacimiento del cultivo: una pausa seca larga aquí frena el crecimiento inicial.',
       items: [
         'Mira la <b>pausa seca máxima</b> en los años parecidos: si supera 20–30 días, planifica riego de apoyo o cultivos tolerantes.',
-        'Si el panel dice <b>Sin señal clara</b>, usa las barras del gráfico para ver si llovió cerca del promedio normal.'
+        'Compara las barras del gráfico con el promedio normal para ver si llovió por encima o por debajo.'
       ]
     };
   }
@@ -174,8 +179,8 @@ function districtTooltipText(id) {
     const ci = Math.max(0, Math.min(18, curCut - 3));
     const rpss = ud.rpss_por_corte[ci];
     extra = mapMode === 'util'
-      ? (rpss > 0 ? ' · Sí ayuda en esta fecha' : ' · Aún sin señal clara')
-      : (ud.corte_9_en_rango_2026 ? (ud.corte_9_util ? ' · Con señal útil' : ' · Sin señal clara') : ' · Año fuera de lo común');
+      ? (rpss > 0 ? ' · Campañas parecidas claras' : ' · Pocas coincidencias')
+      : (ud.corte_9_en_rango_2026 ? (ud.corte_9_util ? ' · Campañas parecidas claras' : ' · Pocas coincidencias') : ' · Año fuera de lo común');
   }
   return `<b>${g.n}</b> · ${g.p}${extra}`;
 }
@@ -199,6 +204,10 @@ function buildLeafletMap() {
       maxZoom: 18,
       attribution: '© Esri World Imagery'
     });
+    // NASA GIBS (VIIRS, color real, ~250 m, gratuito, casi tiempo real). Fecha: hace 2 días.
+    const f = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
+    lTiles.nasa = L.layerGroup([L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 })]);
+    nasaTpl(f, 6).then(r => { if (r) lTiles.nasa.addLayer(L.tileLayer(r.url, { maxNativeZoom: 9, maxZoom: 12, opacity: 0.9, attribution: 'NASA GIBS · ' + r.date })); });
     lTiles.osm.addTo(lMap);
 
     lLayers = G.dist.map((d, id) => {
@@ -229,6 +238,7 @@ function setBasemap(mode) {
 
   $('base-osm').classList.toggle('on', mode === 'osm');
   $('base-sat').classList.toggle('on', mode === 'sat');
+  $('base-nasa').classList.toggle('on', mode === 'nasa');
   $('base-svg').classList.toggle('on', mode === 'svg');
 
   if (mode === 'svg') {
@@ -243,6 +253,7 @@ function setBasemap(mode) {
     if (lMap) {
       if (lMap.hasLayer(lTiles.osm)) lMap.removeLayer(lTiles.osm);
       if (lMap.hasLayer(lTiles.sat)) lMap.removeLayer(lTiles.sat);
+      if (lMap.hasLayer(lTiles.nasa)) lMap.removeLayer(lTiles.nasa);
       lTiles[mode].addTo(lMap);
       lMap.invalidateSize();
     }
@@ -327,8 +338,8 @@ function setupMapEvents() {
         const ci = Math.max(0, Math.min(18, curCut - 3));
         const rpss = ud.rpss_por_corte[ci];
         extra = mapMode === 'util'
-          ? (rpss > 0 ? ' · Sí ayuda en esta fecha' : ' · Aún sin señal clara')
-          : (ud.corte_9_en_rango_2026 ? (ud.corte_9_util ? ' · Con señal útil' : ' · Sin señal clara') : ' · Año fuera de lo común');
+          ? (rpss > 0 ? ' · Campañas parecidas claras' : ' · Pocas coincidencias')
+          : (ud.corte_9_en_rango_2026 ? (ud.corte_9_util ? ' · Campañas parecidas claras' : ' · Pocas coincidencias') : ' · Año fuera de lo común');
       }
       tip.innerHTML = `${g.n} <i>· ${g.p}${extra}</i>`;
       tip.style.display = 'block';
@@ -365,14 +376,14 @@ function paintMap() {
   if (mapMode === 'util') {
     $('map-leg').innerHTML = `
       <span>En ${friendlyCutName(curCut).toLowerCase()}:</span>
-      <i style="background:rgba(217,85,63,.50)"></i><span>Aún sin señal clara</span>
-      <i style="background:rgba(242,165,65,.50)"></i><span>Ayuda leve</span>
-      <i style="background:rgba(63,208,201,.75)"></i><span>Sí ayuda a decidir</span>`;
+      <i style="background:rgba(217,85,63,.50)"></i><span>Pocas coincidencias</span>
+      <i style="background:rgba(242,165,65,.50)"></i><span>Algunas coincidencias</span>
+      <i style="background:rgba(63,208,201,.75)"></i><span>Coincidencias claras</span>`;
   } else {
     $('map-leg').innerHTML = `
       <span>Campaña 2026 (hasta noviembre):</span>
-      <i style="background:rgba(111,199,122,.72)"></i><span>Con señal útil</span>
-      <i style="background:rgba(242,165,65,.45)"></i><span>Sin señal clara aún</span>
+      <i style="background:rgba(111,199,122,.72)"></i><span>Campañas parecidas claras</span>
+      <i style="background:rgba(242,165,65,.45)"></i><span>Pocas coincidencias</span>
       <i style="background:rgba(217,85,63,.70)"></i><span>Año fuera de lo común</span>`;
   }
 }
@@ -523,20 +534,16 @@ function evaluateDistrict() {
 
   const campTxt = is2026 ? '2026 (actual)' : `${curYear}–${String(curYear + 1).slice(-2)}`;
   if (allPass) {
-    $('conf-head').textContent = `Sí hay años parecidos en ${block.n}`;
+    $('conf-head').textContent = `Hay campañas parecidas en ${block.n}`;
     pill.className = 'pill ok';
     pill.textContent = 'Evidencia útil';
     $('conf-why').textContent = `Para la campaña ${campTxt} hasta ${fechaTxt.toLowerCase()}, encontramos ${analogs.length} años pasados comparables que sí ayudan a orientar expectativas frente a un año normal.`;
     $('prob-wrap').style.display = 'block';
   } else {
-    $('conf-head').textContent = `Sin señal clara en ${block.n}`;
+    $('conf-head').textContent = `Pocas coincidencias en ${block.n}`;
     pill.className = 'pill no';
     pill.textContent = 'Sin señal útil';
-    const motivos = [];
-    if (!r1Pass) motivos.push(`en años anteriores las lluvias hasta ${fechaTxt.toLowerCase()} todavía no anticiparon bien los meses siguientes en esta zona`);
-    if (!r2Pass) motivos.push('hay muy pocos años pasados comparables');
-    if (!r3Pass) motivos.push('esta campaña es demasiado distinta a todo lo visto desde 1981');
-    $('conf-why').textContent = `Por honestidad no mostramos una tendencia porque ${motivos.join(' y ')}. Puedes mover la fecha de corte o tocar un distrito verde/turquesa en el mapa.`;
+    $('conf-why').textContent = `Hasta ${fechaTxt.toLowerCase()}, la campaña ${campTxt} no se parece con claridad a las pasadas en esta zona. Revisa las campañas de la tabla una por una y apóyate en tu criterio local. Puedes mover la fecha o tocar otro distrito del mapa.`;
     $('prob-wrap').style.display = 'none';
   }
 
@@ -595,6 +602,9 @@ function evaluateDistrict() {
       <td>~${a.dry * 10} días</td>
     </tr>`;
   }).join('');
+
+  renderZona(block, analogs.slice(0, 3), curCut, allPass, (lLayers[block.id] && lLayers[block.id].getLatLngs) ? lLayers[block.id].getLatLngs() : null);
+  renderHermanos(block, is2026 ? 2026 : curYear, curCut, { select: selectDistrict, layers: lLayers, map: lMap, dist: G.dist });
 
   $('base-note').textContent = `En un año cualquiera en ${block.n}, lo habitual para los próximos 2 meses es: ${Math.round(baseRate[0]*100)}% menos lluvia · ${Math.round(baseRate[1]*100)}% normal · ${Math.round(baseRate[2]*100)}% más lluvia.`;
 
@@ -664,6 +674,18 @@ function runBrowserBench() {
   const hb = performance.now() - t0;
   const h = measure(q => hn.search(q, k, 40));
 
+  // Unidad 2: MVPT (continuo) y BKT (discreto: cadenas B/N/A + Hamming)
+  const mv = buildMvpt(X.map((_, i) => i), X, rng(7));
+  const m = measure(q => knnMvpt(mv, X, q, k));
+  const mvOk = m[2].every((res, j) => res.every((e, i) => Math.abs(e[0] - b[2][j][i][0]) < 1e-9));
+  const S = X.map(toTercile), bk = buildBkt(S.map((_, i) => i), S);
+  const QS = Q.map(q => toTercile(q)), R = 1;
+  resetBktCounter();
+  const tb = performance.now();
+  const bo = QS.map(q => rangeBkt(bk, S, q, R));
+  const bms = (performance.now() - tb) / QS.length, bd = getBktCounter() / QS.length;
+  const bOk = QS.every((q, j) => bo[j].length === S.filter(x => hamming(q, x) <= R).length);
+
   const rec = h[2].reduce((s, res, j) =>
     s + res.filter(e => b[2][j].some(f => f[1] === e[1])).length, 0
   ) / (Q.length * k);
@@ -673,9 +695,12 @@ function runBrowserBench() {
     <tbody>
       <tr><td>Fuerza bruta</td><td>${b[0].toFixed(3)}</td><td>${Math.round(b[1]).toLocaleString('es')}</td><td>100.0%</td><td>–</td></tr>
       <tr><td>VP-Tree propio</td><td>${v[0].toFixed(3)}</td><td>${Math.round(v[1]).toLocaleString('es')}</td><td>100.0%</td><td>rápido</td></tr>
+      <tr><td>MVP-Tree propio (2 puntos de referencia)</td><td>${m[0].toFixed(3)}</td><td>${Math.round(m[1]).toLocaleString('es')}</td><td>${mvOk ? '100.0%' : 'revisar'}</td><td>rápido</td></tr>
       <tr><td>HNSW propio (ef=40)</td><td>${h[0].toFixed(3)}</td><td>${Math.round(h[1]).toLocaleString('es')}</td><td>${(rec * 100).toFixed(1)}%</td><td>${Math.round(hb)} ms</td></tr>
     </tbody>
   </table>`;
+
+  html += `<p class="note" style="margin:8px 0 3px"><b>BKT sobre cadenas Baja/Normal/Alta</b> (distancia Hamming, consulta por rango: campañas que difieren en ≤ ${R} década). Distancias por consulta: <b>${Math.round(bd)}</b> de ${n.toLocaleString('es')} (${(100 * bd / n).toFixed(1)}%) · ${bms.toFixed(3)} ms · resultado ${bOk ? 'idéntico a fuerza bruta' : 'revisar'}.</p>`;
 
   if (BENCH_DATA && BENCH_DATA.experimentos) {
     html += `<h3>Benchmark real Python (Puno 3D→18D y Escala Andes 1,000,000 vectores)</h3>`;
@@ -782,6 +807,7 @@ async function init() {
   };
   $('base-osm').onclick = () => setBasemap('osm');
   $('base-sat').onclick = () => setBasemap('sat');
+  $('base-nasa').onclick = () => setBasemap('nasa');
   $('base-svg').onclick = () => setBasemap('svg');
 
   $('btn-bench').onclick = () => {
@@ -798,7 +824,8 @@ async function init() {
   };
 
   // Arrancar con el distrito del ejemplo offline (con señal útil) o Puno
-  await selectDistrict(OFFLINE_BLOCK.id);
+  const qd = parseInt(new URLSearchParams(location.search).get('d'), 10);
+  await selectDistrict(Number.isInteger(qd) && qd >= 0 && qd < G.dist.length ? qd : OFFLINE_BLOCK.id);
 }
 
 document.addEventListener('DOMContentLoaded', init);

@@ -1,0 +1,17 @@
+/* Herramienta en tonos claros */
+:root{--bg:#f6f2ea;--pan:#ffffff;--pan2:#fbf8f2;--line:#e4dccd;--amb:#c97a10;--ter:#c4412c;--tq:#0e8a85;--grn:#2f8f4a;--bone:#1d2b30;--mut:#5d6b6f;color-scheme:light}
+html,body{background:var(--bg);color:var(--bone)}
+.pan{box-shadow:0 6px 20px #0f4c5c0d;border-radius:16px}
+h1,h2,h3,summary{color:#0f4c5c}
+svg text{fill:#3d4a4d}svg .gl text,svg .gl path{stroke:none}
+.srcb{background:#e7f1ef;color:#0f4c5c;border-color:#bcd9d5}.srcb.warn{background:#fbefd9;color:#8a5200;border-color:#efd3a0}
+button,select,input{font-family:inherit}
+#pick select,select{background:#fff;color:#1d2b30;border:1px solid #cfc6b4}
+main{max-width:1280px;margin:0 auto}
+.note,.zl,.zv figcaption{color:#44575b}.zm{background:#dfe8e6}
+.wrap,#lmap,.leaflet-container,svg#map{background:#dfe8e6}
+select{background:#fff;color:#1d2b30}.track{background:#e9e2d3}.svg-chart{background:#fbf8f2;border-color:#e4dccd}
+.svg-chart text{fill:#3d4a4d}.svg-chart line,.svg-chart .grid{stroke:#d8cfbd}
+
+/* Vista de usuario final: sin paneles de método ni controles de confianza */
+#tech,.rules,#conf-pill,#mode-util,#mode-2026,.chips:has(#mode-util){display:none!important}
