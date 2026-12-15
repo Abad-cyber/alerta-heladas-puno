@@ -1,17 +1,20 @@
 /**
- * app.js — Lógica principal de «Campañas Gemelas Puno»
- * Soporta dos fuentes con el mismo motor VP-Tree en el navegador:
- *   1. Bloques int8 precalculados por distrito (CHIRPS v3.0, 109 distritos) + fallback offline
- *   2. Consulta puntual exacta (lat, lon) en vivo vía Open-Meteo Archive (ERA5-Land 1981–hoy) + Forecast 7 días
+ * app.js — Lógica principal de «Campañas Gemelas Puno» (Explorar mapa-primero)
+ * Integra:
+ *   1. Pronóstico 0–7 días + humedad del suelo y nubosidad (Open-Meteo Forecast)
+ *   2. Historial 1981–hoy por punto exacto (ERA5-Land) o por distrito (CHIRPS v3 int8) indexado con VP-Tree
+ *   3. Motor de síntesis y recomendaciones generales por actividad (js/recomendaciones.js)
  */
 
-import { build, knn, resetCounter, getCounter }       from './vptree.js';
-import { G }                                          from './mapa.js';
-import { dekLabel, renderDecadalChart, renderProbBars } from './graficos.js';
-import { OFFLINE_BLOCK }                              from './offline_sample.js';
-import { renderZona }                                 from './zona.js';
-import { nasaTpl }                                    from './nasa.js';
-import { consultarPuntoExacto }                       from './punto_api.js';
+import { build, knn }                        from './vptree.js';
+import { G }                                 from './mapa.js';
+import { renderDecadalChart }                from './graficos.js';
+import { OFFLINE_BLOCK }                     from './offline_sample.js';
+import { renderZona }                        from './zona.js';
+import { nasaTpl }                           from './nasa.js';
+import { consultarPuntoExacto, consultarPronostico7d } from './punto_api.js';
+import { ICO, weatherIcon }                  from './iconos.js';
+import { ACTIVITIES, generarSintesis }       from './recomendaciones.js';
 
 /* ═══════════════════════════════════════════════════════════════
    1. CONFIGURACIÓN Y ESTADO
@@ -19,68 +22,32 @@ import { consultarPuntoExacto }                       from './punto_api.js';
 
 const TOP_M_YEARS   = 15;
 const MIN_ANALOGS   = 10;
-const FROST_THR_C   = 0;    // umbral meteorológico general de helada (0 °C)
-const ALPHA_GEMELAS = 0.25; // mezcla publicada: 25% años parecidos + 75% climatología habitual
+const FROST_THR_C   = 0;
+const ALPHA_GEMELAS = 0.25;
 const TERCIL_NAMES  = ['Menos lluvia', 'Normal', 'Más lluvia'];
 const TERCIL_CLS    = ['bajo', 'normal', 'alto'];
-
-function friendlyCutName(cut) {
-  const mesMap = ['septiembre', 'octubre', 'noviembre', 'diciembre', 'enero', 'febrero', 'marzo'];
-  const mIdx = Math.floor((cut - 1) / 3);
-  const dIdx = (cut - 1) % 3;
-  const parte = dIdx === 0 ? 'Inicios de' : (dIdx === 1 ? 'Mediados de' : 'Fines de');
-  return `${parte} ${mesMap[mIdx] || 'campaña'}`;
-}
-
-function friendlyEnso(roni) {
-  if (roni == null) return 'Sin dato';
-  if (roni >= 1.5)  return 'El Niño fuerte';
-  if (roni >= 0.5)  return 'El Niño';
-  if (roni <= -1.5) return 'La Niña fuerte';
-  if (roni <= -0.5) return 'La Niña';
-  return 'Año normal';
-}
+const LAST_KEY      = 'cg_last_place_v1';
 
 const $ = id => document.getElementById(id);
 
 let UTIL_DATA    = null;
-let VAL_DATA     = null;
-let REG_DATA     = null;
 let curDist      = 0;
 let curYear      = 2026;
 let curCut       = 9;
-let mapMode      = 'util';   // 'util' | '2026'
-let baseMode     = 'osm';    // 'osm' | 'sat' | 'nasa' | 'svg'
+let baseMode     = 'sat';    // 'sat' | 'osm' | 'nasa' | 'svg'
 let sourceMode   = 'dist';   // 'dist' | 'point'
+let curAct       = 'general';
 let curPointData = null;
+let curDistrictFc = null;
+let curSynthesis = null;
 let offlineMode  = false;
-let lMap         = null;
-let lLayers      = [];
-let lTiles       = {};
-let lPointMarker = null;
+let hasSelection = false;
 
-function renderTodayBanner(latestDekCount = 9) {
-  const now = new Date();
-  const fechaHoy = now.toLocaleDateString('es-PE', { day: 'numeric', month: 'long', year: 'numeric' });
-  const m = now.getMonth() + 1;
-  let epoca = '';
-  if (m >= 9 && m <= 11) {
-    epoca = 'Inicio de temporada de lluvias (sep–nov)';
-  } else if (m === 12 || m <= 2) {
-    epoca = 'Temporada principal de lluvias (dic–feb)';
-  } else if (m >= 3 && m <= 5) {
-    epoca = 'Cierre de temporada de lluvias (mar–may)';
-  } else {
-    epoca = 'Época seca y heladas (jun–ago · entre campañas)';
-  }
-  const el = $('today-banner');
-  if (el) {
-    const modoTag = sourceMode === 'point' ? 'consulta puntual en vivo' : 'datos distritales';
-    el.innerHTML =
-      `📅 <b>Hoy: ${fechaHoy}</b> · Época en Puno: <b>${epoca}</b>.<br>` +
-      `<small style="color:var(--mut)">Último tramo disponible en 2026–27 (${modoTag}): <b>${friendlyCutName(latestDekCount)}</b> (${latestDekCount * 10} días desde el 1 de septiembre).</small>`;
-  }
-}
+let lMap          = null;
+let lLayers       = [];
+let lTiles        = {};
+let lPointMarker  = null;
+let lRangeCircle  = null;
 
 const BLOCK_CACHE = {};
 const INDEX_CACHE = {};
@@ -95,8 +62,51 @@ function rng(s) {
   };
 }
 
+function friendlyEnso(roni) {
+  if (roni == null) return 'Año normal';
+  if (roni >= 1.5)  return 'El Niño fuerte';
+  if (roni >= 0.5)  return 'El Niño';
+  if (roni <= -1.5) return 'La Niña fuerte';
+  if (roni <= -0.5) return 'La Niña';
+  return 'Año normal';
+}
+
+function nearestDistrictId(lat, lon) {
+  let bestId = 0, bestD = Infinity;
+  for (let i = 0; i < G.dist.length; i++) {
+    const d = (lat - G.dist[i].lat) ** 2 + (lon - G.dist[i].lon) ** 2;
+    if (d < bestD) { bestD = d; bestId = i; }
+  }
+  return bestId;
+}
+
+function setStatus(type, msg) {
+  const el = $('point-status');
+  if (!el) return;
+  if (!msg) {
+    el.className = 'status-msg';
+    el.textContent = '';
+    return;
+  }
+  el.className = `status-msg ${type}`;
+  el.textContent = msg;
+}
+
+function saveLastPlace(obj) {
+  try { localStorage.setItem(LAST_KEY, JSON.stringify(obj)); } catch {}
+}
+
+function loadLastPlace() {
+  try {
+    const raw = localStorage.getItem(LAST_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 /* ═══════════════════════════════════════════════════════════════
-   2. MAPA REAL (LEAFLET OSM / SATÉLITE / NASA NUBES) + RESPALDO SVG
+   2. MAPA PROTAGONISTA (LEAFLET + RESPALDO SVG)
    ═══════════════════════════════════════════════════════════════ */
 
 const svg = $('map');
@@ -114,74 +124,41 @@ function svgPathToRings(dStr) {
   );
 }
 
-function getDistrictColor(id) {
-  if (!UTIL_DATA || !UTIL_DATA.distritos[id]) return { fill: '#2a221c', op: 0.45 };
-  const ud = UTIL_DATA.distritos[id];
-  const ci = Math.max(0, Math.min(18, curCut - 3));
-  if (mapMode === 'util') {
-    const r = ud.rpss_por_corte[ci];
-    if (r <= 0)   return { fill: '#D9553F', op: 0.44 };
-    if (r < 0.05) return { fill: '#F2A541', op: 0.46 };
-    if (r < 0.12) return { fill: '#3FD0C9', op: 0.48 };
-    return { fill: '#3FD0C9', op: 0.68 };
-  }
-  if (!ud.corte_9_en_rango_2026) return { fill: '#D9553F', op: 0.56 };
-  if (!ud.corte_9_util)          return { fill: '#F2A541', op: 0.42 };
-  return { fill: '#6fc77a', op: 0.58 };
-}
-
-function districtTooltipText(id) {
-  const g = G.dist[id];
-  if (sourceMode === 'point') {
-    return `<b>${g.n}</b> · Toca aquí para ver el clima de este lugar exacto`;
-  }
-  let extra = '';
-  if (UTIL_DATA && UTIL_DATA.distritos[id]) {
-    const ud = UTIL_DATA.distritos[id];
-    const ci = Math.max(0, Math.min(18, curCut - 3));
-    const rpss = ud.rpss_por_corte[ci];
-    extra = mapMode === 'util'
-      ? (rpss > 0 ? ' · Señal histórica' : ' · Sin señal útil')
-      : (ud.corte_9_en_rango_2026 ? (ud.corte_9_util ? ' · Señal histórica' : ' · Sin señal útil') : ' · Año fuera de lo común');
-  }
-  return `<b>${g.n}</b> · ${g.p}${extra}`;
-}
-
 function buildLeafletMap() {
   if (typeof L === 'undefined') return false;
   try {
     $('lmap').style.display = 'block';
     $('map').style.display  = 'none';
 
-    lMap = L.map('lmap', { zoomControl: true, attributionControl: true }).fitBounds([[-17.35, -71.35], [-13.05, -68.85]]);
+    lMap = L.map('lmap', { zoomControl: true, attributionControl: true }).fitBounds([[-17.25, -71.25], [-13.15, -68.95]]);
 
-    lTiles.osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 18,
-      attribution: '© OpenStreetMap'
-    });
     lTiles.sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
       maxZoom: 18,
       attribution: '© Esri World Imagery'
+    });
+    lTiles.osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '© OpenStreetMap'
     });
     const f = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
     lTiles.nasa = L.layerGroup([
       L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 })
     ]);
     nasaTpl(f, 6).then(r => {
-      if (r) lTiles.nasa.addLayer(L.tileLayer(r.url, { maxNativeZoom: 9, maxZoom: 12, opacity: 0.9, attribution: 'NASA GIBS · ' + r.date }));
+      if (r) lTiles.nasa.addLayer(L.tileLayer(r.url, { maxNativeZoom: 9, maxZoom: 12, opacity: 0.85, attribution: 'NASA GIBS · ' + r.date }));
     });
-    lTiles.osm.addTo(lMap);
+    lTiles.sat.addTo(lMap);
 
     lLayers = G.dist.map((d, id) => {
       const rings = svgPathToRings(d.d);
       const layer = rings.length
-        ? L.polygon(rings, { color: '#3d342c', weight: 1, fillColor: '#2a221c', fillOpacity: 0.45 })
-        : L.circleMarker([d.lat, d.lon], { radius: 6, color: '#3d342c', weight: 1.5, fillColor: '#2a221c', fillOpacity: 0.65 });
-      layer.bindTooltip(() => districtTooltipText(id), { sticky: true });
+        ? L.polygon(rings, { color: '#F4EDE4', weight: 0.9, opacity: 0.35, fillColor: '#E09F3E', fillOpacity: 0.06 })
+        : L.circleMarker([d.lat, d.lon], { radius: 5, color: '#F4EDE4', weight: 1, fillColor: '#E09F3E', fillOpacity: 0.25 });
+      layer.bindTooltip(`<b>${d.n}</b> · Toca aquí para ver el clima`, { sticky: true });
       layer.on('click', e => {
-        if (sourceMode === 'point') {
-          if (e && e.originalEvent) L.DomEvent.stopPropagation(e.originalEvent);
-          selectExactPoint(e.latlng.lat, e.latlng.lng, `Zona ${G.dist[id].n}`);
+        if (e && e.originalEvent) L.DomEvent.stopPropagation(e.originalEvent);
+        if (e && e.latlng) {
+          selectExactPoint(e.latlng.lat, e.latlng.lng, `Zona ${d.n}`);
         } else {
           selectDistrict(id);
         }
@@ -191,9 +168,7 @@ function buildLeafletMap() {
     });
 
     lMap.on('click', e => {
-      if (sourceMode === 'point' && e && e.latlng) {
-        selectExactPoint(e.latlng.lat, e.latlng.lng);
-      }
+      if (e && e.latlng) selectExactPoint(e.latlng.lat, e.latlng.lng);
     });
 
     setTimeout(() => { if (lMap) lMap.invalidateSize(); }, 150);
@@ -212,10 +187,11 @@ function setBasemap(mode) {
   if (mode !== 'svg' && !lMap && !buildLeafletMap()) mode = 'svg';
   baseMode = mode;
 
-  $('base-osm').classList.toggle('on', mode === 'osm');
   $('base-sat').classList.toggle('on', mode === 'sat');
+  $('base-osm').classList.toggle('on', mode === 'osm');
   $('base-nasa').classList.toggle('on', mode === 'nasa');
   $('base-svg').classList.toggle('on', mode === 'svg');
+  $('nasa-cap').style.display = mode === 'nasa' ? 'inline' : 'none';
 
   if (mode === 'svg') {
     $('lmap').style.display = 'none';
@@ -227,9 +203,9 @@ function setBasemap(mode) {
     $('map').style.display  = 'none';
     $('svg-zb').style.display = 'none';
     if (lMap) {
-      if (lMap.hasLayer(lTiles.osm)) lMap.removeLayer(lTiles.osm);
-      if (lMap.hasLayer(lTiles.sat)) lMap.removeLayer(lTiles.sat);
-      if (lMap.hasLayer(lTiles.nasa)) lMap.removeLayer(lTiles.nasa);
+      ['sat', 'osm', 'nasa'].forEach(k => {
+        if (lTiles[k] && lMap.hasLayer(lTiles[k])) lMap.removeLayer(lTiles[k]);
+      });
       lTiles[mode].addTo(lMap);
       lMap.invalidateSize();
     }
@@ -246,21 +222,8 @@ function buildMap() {
       ? `<path class="d" data-i="${i}" d="${d.d}"/>`
       : `<circle class="d" data-i="${i}" cx="${d.x}" cy="${d.y}" r="5"/>`
   ).join('')}</g>`;
-  h += `<path class="pv" d="${G.prov}"/><path class="dp" d="${G.dep}"/><g class="gl">`;
-  for (let lo = -71.5; lo <= -68.5; lo += .5) {
-    const x = pj(lo, 0)[0];
-    h += `<line class="gr" x1="${x}" x2="${x}" y1="0" y2="${G.H}"/><text x="${x + 3}" y="14">${Math.abs(lo).toFixed(1)}°O</text>`;
-  }
-  for (let la = -17.5; la <= -12.5; la += .5) {
-    const y = pj(0, la)[1];
-    h += `<line class="gr" x1="0" x2="${G.W}" y1="${y}" y2="${y}"/><text x="4" y="${y - 4}">${Math.abs(la).toFixed(1)}°S</text>`;
-  }
-  h += '</g>';
-  h += G.dist.map(d => `<text class="dl" x="${d.x}" y="${d.y}">${d.n}</text>`).join('');
+  h += `<path class="pv" d="${G.prov}"/><path class="dp" d="${G.dep}"/>`;
   h += G.plab.map(p => `<text class="pl" x="${p.x}" y="${p.y}">${p.n}</text>`).join('');
-
-  const km = 50, kpx = km / 111 * G.S, bx = G.W - kpx - 30, by = G.H - 30;
-  h += `<g class="gl" style="pointer-events:none"><path d="M${bx},${by}h${kpx}M${bx},${by - 5}v10M${bx + kpx},${by - 5}v10" stroke="#d8cbb9" stroke-width="1.5" fill="none"/><text x="${bx}" y="${by - 9}" style="fill:#d8cbb9">${km} km</text><path d="M${G.W - 34},${by - 60}l7,20h-14z" fill="#d8cbb9"/><text x="${G.W - 40}" y="${by - 66}" style="fill:#d8cbb9">N</text></g>`;
   h += '<g class="sel" id="sel"><circle class="ring"/><circle class="pt" r="5"/><text></text></g>';
   svg.innerHTML = h;
 }
@@ -309,7 +272,7 @@ function setupMapEvents() {
     const d = e.target.closest && e.target.closest('.d'), tip = $('tip');
     if (d && !(drag && drag.m > 4)) {
       const id = +d.dataset.i, r2 = svg.parentNode.getBoundingClientRect();
-      tip.innerHTML = districtTooltipText(id);
+      tip.innerHTML = `<b>${G.dist[id].n}</b> · ${G.dist[id].p}`;
       tip.style.display = 'block';
       tip.style.left = Math.min(e.clientX - r2.left + 12, r2.width - 190) + 'px';
       tip.style.top = (e.clientY - r2.top + 12) + 'px';
@@ -320,100 +283,68 @@ function setupMapEvents() {
   svg.onpointerleave = () => { $('tip').style.display = 'none'; };
   svg.onclick = e => {
     if (drag && drag.m > 4) return;
-    if (sourceMode === 'point') {
-      const [px, py] = pt(e);
-      const [lat, lon] = invLatLng(px, py);
-      const dEl = e.target.closest('.d');
-      const hint = dEl ? `Zona ${G.dist[+dEl.dataset.i].n}` : '';
-      selectExactPoint(lat, lon, hint);
+    const [px, py] = pt(e);
+    const [lat, lon] = invLatLng(px, py);
+    const dEl = e.target.closest('.d');
+    if (dEl && offlineMode) {
+      selectDistrict(+dEl.dataset.i);
       return;
     }
-    const d = e.target.closest('.d');
-    if (d) selectDistrict(+d.dataset.i);
+    const hint = dEl ? `Zona ${G.dist[+dEl.dataset.i].n}` : '';
+    selectExactPoint(lat, lon, hint);
   };
   window.addEventListener('resize', view);
 }
 
 function paintMap() {
-  G.dist.forEach((_, j) => {
-    const col = getDistrictColor(j);
-    const el = svg.querySelector(`.d[data-i="${j}"]`);
-    const op = sourceMode === 'point' ? Math.min(0.24, col.op) : col.op;
-    if (el) { el.style.fill = col.fill; el.style.fillOpacity = op; }
-    if (lLayers[j]) {
-      const isSel = sourceMode === 'dist' && j === curDist;
-      lLayers[j].setStyle({
-        fillColor: col.fill,
-        fillOpacity: op,
-        color: isSel ? '#F2A541' : (baseMode === 'sat' || baseMode === 'nasa' ? '#d8cbb9' : '#2f2822'),
-        weight: isSel ? 2.6 : 1
-      });
-    }
+  const isLightMap = baseMode === 'osm';
+  lLayers.forEach((layer, j) => {
+    const isSel = sourceMode === 'dist' && hasSelection && j === curDist;
+    layer.setStyle({
+      color: isSel ? '#E09F3E' : (isLightMap ? '#5a4e42' : '#F4EDE4'),
+      opacity: isSel ? 0.95 : 0.35,
+      weight: isSel ? 2.4 : 0.9,
+      fillColor: '#E09F3E',
+      fillOpacity: isSel ? 0.16 : 0.04
+    });
   });
-
-  if (mapMode === 'util') {
-    $('map-leg').innerHTML = `
-      <span>En ${friendlyCutName(curCut).toLowerCase()}:</span>
-      <i style="background:rgba(217,85,63,.50)"></i><span>Aún sin señal clara</span>
-      <i style="background:rgba(242,165,65,.50)"></i><span>Ayuda leve</span>
-      <i style="background:rgba(63,208,201,.75)"></i><span>Sí ayuda a decidir</span>`;
-  } else {
-    $('map-leg').innerHTML = `
-      <span>Campaña 2026 (hasta noviembre):</span>
-      <i style="background:rgba(111,199,122,.72)"></i><span>Con señal útil</span>
-      <i style="background:rgba(242,165,65,.45)"></i><span>Sin señal clara aún</span>
-      <i style="background:rgba(217,85,63,.70)"></i><span>Año fuera de lo común</span>`;
-  }
 }
 
-function markDistrict(id) {
-  document.querySelectorAll('.d.on').forEach(n => n.classList.remove('on'));
-  const el = svg.querySelector(`.d[data-i="${id}"]`);
-  if (el) el.classList.add('on');
-  const d = G.dist[id];
-  const s = $('sel');
-  s.querySelectorAll('circle').forEach(c => { c.setAttribute('cx', d.x); c.setAttribute('cy', d.y); });
-  const t = s.querySelector('text');
-  t.setAttribute('x', d.x + 10);
-  t.setAttribute('y', d.y - 10);
-  t.textContent = d.n;
-  if (lPointMarker && lMap && lMap.hasLayer(lPointMarker)) {
-    lMap.removeLayer(lPointMarker);
-  }
-  if (lLayers[id]) lLayers[id].bringToFront();
-  $('mn').textContent = d.n;
-  $('ms').textContent = `Provincia de ${d.p} · ${Math.abs(d.lat).toFixed(3)}° S, ${Math.abs(d.lon).toFixed(3)}° O`;
-  $('sd').value = id;
-}
-
-function markExactPoint(lat, lon, label) {
+function markSpotOnMap(lat, lon, label) {
   const [px, py] = pj(lon, lat);
   const s = $('sel');
   s.querySelectorAll('circle').forEach(c => { c.setAttribute('cx', px); c.setAttribute('cy', py); });
   const t = s.querySelector('text');
   t.setAttribute('x', px + 10);
   t.setAttribute('y', py - 10);
-  t.textContent = label || 'Tu punto';
+  t.textContent = label || '';
 
   if (lMap && typeof L !== 'undefined') {
-    if (lPointMarker && lMap.hasLayer(lPointMarker)) {
-      lMap.removeLayer(lPointMarker);
-    }
+    if (lPointMarker && lMap.hasLayer(lPointMarker)) lMap.removeLayer(lPointMarker);
+    if (lRangeCircle && lMap.hasLayer(lRangeCircle)) lMap.removeLayer(lRangeCircle);
+
+    lRangeCircle = L.circle([lat, lon], {
+      radius: 5500,
+      color: '#4EA8A3',
+      weight: 1.5,
+      dashArray: '5 5',
+      fillColor: '#4EA8A3',
+      fillOpacity: 0.08
+    }).addTo(lMap);
+
     lPointMarker = L.circleMarker([lat, lon], {
-      radius: 8,
-      color: '#ffffff',
+      radius: 7,
+      color: '#FFFFFF',
       weight: 2.5,
-      fillColor: '#6fc77a',
-      fillOpacity: 0.95
-    }).bindTooltip(`<b>${label || 'Punto consultado'}</b><br>${Math.abs(lat).toFixed(4)}° S, ${Math.abs(lon).toFixed(4)}° O`).addTo(lMap);
+      fillColor: '#E09F3E',
+      fillOpacity: 1
+    }).bindTooltip(`<b>${label}</b><br>Entorno aproximado (~5–11 km)`).addTo(lMap);
     lPointMarker.bringToFront();
   }
-  $('mn').textContent = label || `Punto (${Math.abs(lat).toFixed(3)}° S, ${Math.abs(lon).toFixed(3)}° O)`;
-  $('ms').textContent = `Coordenada exacta · ${Math.abs(lat).toFixed(4)}° S, ${Math.abs(lon).toFixed(4)}° O`;
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   3. BLOQUES int8 Y CONSULTA PUNTUAL EN VIVO -> VP-TREE
+   3. CARGA DE DATOS Y BÚSQUEDA VP-TREE
    ═══════════════════════════════════════════════════════════════ */
 
 async function loadDistrictBlock(id) {
@@ -450,12 +381,7 @@ function buildCutVectors(dataObj, cut, exclYearIdx) {
     for (let yi = 0; yi < nY; yi++) {
       if (yi === exclYearIdx) continue;
       X.push(dataObj.anom_loyo[yi].slice(0, cut));
-      meta.push({
-        yrIdx: yi,
-        cellIdx: 0,
-        tercil: tercilY[yi],
-        dry: dryY[yi]
-      });
+      meta.push({ yrIdx: yi, cellIdx: 0, tercil: tercilY[yi], dry: dryY[yi] });
     }
   } else {
     const nNb   = dataObj.n_vecinos_esp;
@@ -473,12 +399,7 @@ function buildCutVectors(dataObj, cut, exclYearIdx) {
         for (let k = 0; k < cut; k++) vec[k] = flat[off + k] * scale;
         X.push(vec);
         const tPos = tBase + yi * nNb + c;
-        meta.push({
-          yrIdx: yi,
-          cellIdx: c,
-          tercil: dataObj.tercil_flat[tPos],
-          dry: dataObj.dry_flat[tPos]
-        });
+        meta.push({ yrIdx: yi, cellIdx: c, tercil: dataObj.tercil_flat[tPos], dry: dataObj.dry_flat[tPos] });
       }
     }
   }
@@ -489,155 +410,97 @@ function buildCutVectors(dataObj, cut, exclYearIdx) {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   4. KPIs VISUALES, PRONÓSTICO 7D, CONTROL Y HONESTIDAD CIENTÍFICA
+   4. RENDERIZADO DE RESULTADOS CLAROS PARA EL AGRICULTOR
    ═══════════════════════════════════════════════════════════════ */
 
-function renderKpiCards({ dataObj, queryRain, meanRain, curCutVal, allPass, probsCal, avgDry }) {
-  const sumQ = queryRain.slice(0, curCutVal).reduce((s, v) => s + v, 0);
-  const sumM = meanRain.slice(0, curCutVal).reduce((s, v) => s + v, 0);
-  const diffPct = sumM > 0 ? Math.round((sumQ / sumM - 1) * 100) : 0;
-  const rainCls = diffPct < -25 ? 'alert' : (diffPct < -10 ? 'warn' : 'good');
-  const rainTxt = `${diffPct >= 0 ? '+' : ''}${diffPct}% vs normal (${Math.round(sumM)} mm)`;
-
-  let soilVal = '–', soilSub = '', soilCls = '';
-  if (dataObj.isPointMode && dataObj.soilMoisturePct != null) {
-    const sm = dataObj.soilMoisturePct;
-    soilVal = `${sm}%`;
-    if (sm < 18) { soilSub = 'Suelo seco hoy'; soilCls = 'alert'; }
-    else if (sm < 30) { soilSub = 'Suelo con algo de humedad'; soilCls = 'warn'; }
-    else { soilSub = 'Suelo con buena humedad'; soilCls = 'good'; }
-  } else {
-    const lastQ = queryRain[curCutVal - 1] ?? 0;
-    const lastM = meanRain[curCutVal - 1] ?? 0;
-    soilVal = `${Math.round(lastQ)} mm`;
-    soilSub = `Últimos 10 días (normal ${Math.round(lastM)} mm)`;
-    soilCls = lastQ < lastM * 0.6 ? 'warn' : 'good';
-  }
-
-  let frostVal = 'Modo distrito', frostSub = 'Toca «📍 Elegir un lugar exacto» para ver el frío de la semana', frostCls = '';
-  if (dataObj.isPointMode && dataObj.forecast7 && dataObj.forecast7.length) {
-    const minT = Math.min(...dataObj.forecast7.map(d => d.tmin));
-    const coldDays = dataObj.forecast7.filter(d => d.tmin <= FROST_THR_C).length;
-    frostVal = `${minT.toFixed(1)} °C`;
-    if (coldDays > 0) {
-      frostSub = `Posible helada: ${coldDays} día(s) a 0 °C o menos`;
-      frostCls = 'alert';
-    } else if (minT <= FROST_THR_C + 2) {
-      frostSub = 'Noches frías (cerca de 0 °C)';
-      frostCls = 'warn';
-    } else {
-      frostSub = 'Sin riesgo de helada estos días';
-      frostCls = 'good';
-    }
-  }
-
-  let tendVal = 'Pocas coincidencias', tendSub = 'Revisa la tabla inferior', tendCls = 'warn';
-  if (allPass) {
-    let bestI = 0;
-    if (probsCal[1] > probsCal[bestI]) bestI = 1;
-    if (probsCal[2] > probsCal[bestI]) bestI = 2;
-    tendVal = `${Math.round(probsCal[bestI] * 100)}% ${TERCIL_NAMES[bestI]}`;
-    tendSub = `Pausa seca media: ~${Math.round(avgDry * 10)} días`;
-    tendCls = bestI === 0 ? 'alert' : (bestI === 1 ? 'good' : 'warn');
-  }
-
-  $('kpi-grid').innerHTML = `
-    <div class="kpi-card ${rainCls}">
-      <span class="k-lbl">🌧️ Lluvia acumulada</span>
-      <b class="k-val">${Math.round(sumQ)} mm</b>
-      <span class="k-sub">${rainTxt}</span>
-    </div>
-    <div class="kpi-card ${soilCls}">
-      <span class="k-lbl">💧 ${dataObj.isPointMode ? 'Humedad suelo hoy' : 'Últimos 10 días'}</span>
-      <b class="k-val">${soilVal}</b>
-      <span class="k-sub">${soilSub}</span>
-    </div>
-    <div class="kpi-card ${frostCls}">
-      <span class="k-lbl">❄️ Mínima próx. 7 días</span>
-      <b class="k-val">${frostVal}</b>
-      <span class="k-sub">${frostSub}</span>
-    </div>
-    <div class="kpi-card ${tendCls}">
-      <span class="k-lbl">🎯 Próximos 2 meses</span>
-      <b class="k-val">${tendVal}</b>
-      <span class="k-sub">${tendSub}</span>
-    </div>`;
-}
-
-function renderForecast7(fc7) {
+function renderForecastUI(fc7) {
   const wrap = $('fc7-wrap');
-  const grid = $('fc7-grid');
+  const hero = $('fc7-hero');
+  const rest = $('fc7-rest');
   if (!fc7 || !fc7.length) {
     wrap.style.display = 'none';
-    grid.innerHTML = '';
+    hero.innerHTML = '';
+    rest.innerHTML = '';
     return;
   }
-  const dias = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+
   wrap.style.display = 'block';
-  grid.innerHTML = fc7.slice(0, 7).map(d => {
+  const diasCortos = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  const relNames = ['Hoy', 'Mañana', 'Pasado mañana'];
+
+  hero.innerHTML = fc7.slice(0, 3).map((d, idx) => {
     const dt = new Date(d.date + 'T12:00:00');
-    const lbl = `${dias[dt.getDay()]} ${dt.getDate()}`;
     const isFrost = d.tmin <= FROST_THR_C;
-    const ico = isFrost ? '❄️' : (d.rain >= 5 ? '🌧️' : (d.rain >= 1 ? '🌦️' : '☀️'));
+    const probTxt = d.prob != null ? `Prob. ${Math.round(d.prob)}%` : '';
+    const subMeta = isFrost
+      ? `<span style="color:var(--alert);font-weight:600">Helada posible</span>`
+      : `<span>${d.wind != null ? `Viento ${Math.round(d.wind)} km/h` : ''}</span>`;
     return `
-      <div class="fc-day ${isFrost ? 'frost' : ''}">
-        <b>${lbl}</b>
-        <div style="font-size:17px;margin:2px 0">${ico}</div>
-        <span style="color:var(--tq)">${d.rain.toFixed(1)} mm</span>
+      <div class="fc-big ${isFrost ? 'frost' : ''}">
+        <div class="fc-big-head">
+          <b>${relNames[idx]} · ${diasCortos[dt.getDay()]} ${dt.getDate()}</b>
+          ${weatherIcon(d, FROST_THR_C, 24)}
+        </div>
+        <div class="fc-big-rain">${d.rain.toFixed(1)} mm ${probTxt ? `<small style="font-weight:500;color:var(--mut)">(${probTxt})</small>` : ''}</div>
+        <div class="fc-big-meta">
+          <span>Mín ${Math.round(d.tmin)} °C · Máx ${Math.round(d.tmax)} °C</span>
+          ${subMeta}
+        </div>
+      </div>`;
+  }).join('');
+
+  rest.innerHTML = fc7.slice(3, 7).map(d => {
+    const dt = new Date(d.date + 'T12:00:00');
+    const isFrost = d.tmin <= FROST_THR_C;
+    return `
+      <div class="fc-small ${isFrost ? 'frost' : ''}">
+        <b>${diasCortos[dt.getDay()]} ${dt.getDate()}</b>
+        <div style="margin:4px 0">${weatherIcon(d, FROST_THR_C, 20)}</div>
+        <span class="rain-sm">${d.rain.toFixed(1)} mm${d.prob != null ? ` · ${Math.round(d.prob)}%` : ''}</span>
         <span>${Math.round(d.tmin)}° / ${Math.round(d.tmax)}°</span>
       </div>`;
   }).join('');
 }
 
-function fmtS(v) { return (v >= 0 ? '+' : '') + v.toFixed(3).replace('.', ','); }
-
-function renderHonesto() {
-  $('honest-note').innerHTML = `<b>Cómo leer esto:</b> son años reales parecidos para orientar tu decisión, no un pronóstico seguro. Por eso las barras equilibran lo que pasó en esos años con lo que suele llover normalmente en esta zona.`;
-  const reg = $('reg-note');
-  if (reg) reg.style.display = 'none';
+function renderActivityTabs() {
+  const tabs = $('act-tabs');
+  tabs.innerHTML = ACTIVITIES.map(a =>
+    `<button type="button" class="ui-btn ${a.id === curAct ? 'on' : ''}" data-act="${a.id}">${a.label}</button>`
+  ).join('');
+  tabs.querySelectorAll('button').forEach(btn => {
+    btn.onclick = () => {
+      curAct = btn.dataset.act;
+      renderActivityTabs();
+      if (curSynthesis && curSynthesis.activities) {
+        $('act-body').textContent = curSynthesis.activities[curAct] || curSynthesis.activities.general;
+      }
+    };
+  });
+  if (curSynthesis && curSynthesis.activities) {
+    $('act-body').textContent = curSynthesis.activities[curAct] || curSynthesis.activities.general;
+  }
 }
 
 function evaluateActive() {
+  if (!hasSelection) return;
+
   const dataObj = activeDataObj();
   const refBlock = BLOCK_CACHE[curDist] || OFFLINE_BLOCK;
-  const isCurrentCamp = curYear === 2026;
   const curRainSeries = dataObj.isPointMode ? dataObj.rain_cur : dataObj.rain_2026;
-  const maxAllowedCut = isCurrentCamp ? Math.max(3, curRainSeries.length) : 21;
-  if (curCut > maxAllowedCut) curCut = maxAllowedCut;
-  if (curCut < 3) curCut = 3;
-
-  $('sc').max = maxAllowedCut;
-  $('sc').value = curCut;
-  const fechaTxt = friendlyCutName(curCut);
-  $('cut-lbl').textContent = `${fechaTxt} (${curCut * 10} días desde septiembre)`;
-  renderTodayBanner(Math.max(3, curRainSeries.length));
+  curCut = Math.max(3, curRainSeries ? curRainSeries.length : 9);
 
   const ci = curCut - 3;
-  let exclIdx = isCurrentCamp ? -1 : dataObj.years.indexOf(curYear);
-  if (!isCurrentCamp && exclIdx < 0) exclIdx = dataObj.years.length - 1;
-
-  const idxObj = buildCutVectors(dataObj, curCut, exclIdx);
+  const idxObj = buildCutVectors(dataObj, curCut, -1);
 
   const qVec = new Array(curCut);
   if (dataObj.isPointMode) {
-    const srcAnom = isCurrentCamp ? dataObj.anom_cur : dataObj.anom_loyo[exclIdx];
-    for (let k = 0; k < curCut; k++) qVec[k] = srcAnom[k];
+    for (let k = 0; k < curCut; k++) qVec[k] = dataObj.anom_cur[k];
   } else {
     const scale = dataObj.scale_i8;
-    if (isCurrentCamp) {
-      for (let k = 0; k < curCut; k++) qVec[k] = dataObj.anom_2026_i8[k] * scale;
-    } else {
-      const off = (0 * dataObj.years.length + exclIdx) * 21;
-      for (let k = 0; k < curCut; k++) qVec[k] = dataObj.anom_i8_flat[off + k] * scale;
-    }
+    for (let k = 0; k < curCut; k++) qVec[k] = dataObj.anom_2026_i8[k] * scale;
   }
 
-  resetCounter();
-  const t0 = performance.now();
   const rawHits = knn(idxObj.tree, idxObj.X, qVec, Math.min(250, idxObj.X.length));
-  const ms = performance.now() - t0;
-  const cnt = getCounter();
-
   const seenYears = new Set();
   const analogs = [];
   for (const [d, itemIdx] of rawHits) {
@@ -656,79 +519,131 @@ function evaluateActive() {
 
   const d5Count = Math.max(1, Math.min(5, analogs.length));
   const d5Mean = analogs.slice(0, 5).reduce((s, a) => s + a.d, 0) / d5Count;
-  const rpssVal = dataObj.rpss[ci];
-  const d5Thr = dataObj.d5_p90[ci];
-
-  const r1Pass = rpssVal > 0;
-  const r2Pass = analogs.length >= MIN_ANALOGS;
-  const r3Pass = d5Mean <= d5Thr;
-  const allPass = r1Pass && r2Pass && r3Pass;
+  const allPass = (dataObj.rpss[ci] > 0) && (analogs.length >= MIN_ANALOGS) && (d5Mean <= dataObj.d5_p90[ci]);
 
   const baseRate = dataObj.base_rate[ci];
   const probsCal = probs.map((p, i) => ALPHA_GEMELAS * p + (1 - ALPHA_GEMELAS) * baseRate[i]);
-  const queryRain = isCurrentCamp ? curRainSeries : dataObj.rain_rep[exclIdx];
   const avgDry = analogs.reduce((s, a, i) => s + a.dry * (weights[i] / wSum), 0);
   const maxDry = analogs.length ? Math.max(...analogs.slice(0, 5).map(a => a.dry)) : 0;
 
-  renderKpiCards({
-    dataObj,
-    queryRain,
+  const forecast7 = dataObj.isPointMode ? dataObj.forecast7 : (curDistrictFc ? curDistrictFc.forecast7 : []);
+  const soilMoisturePct = dataObj.isPointMode ? dataObj.soilMoisturePct : (curDistrictFc ? curDistrictFc.soilMoisturePct : null);
+  const todayWeather = dataObj.isPointMode ? dataObj.todayWeather : (curDistrictFc ? curDistrictFc.todayWeather : null);
+
+  curSynthesis = generarSintesis({
+    queryRain: curRainSeries,
     meanRain: dataObj.mean_rep,
     curCutVal: curCut,
+    soilMoisturePct,
+    forecast7,
     allPass,
     probsCal,
     avgDry
   });
-  renderForecast7(dataObj.isPointMode ? dataObj.forecast7 : null);
 
-  const box = $('conf-box');
-  box.className = 'conf-box ' + (allPass ? 'ok' : 'nosig');
-  const pill = $('conf-pill');
+  // Mostrar resultados
+  $('empty-state').style.display = 'none';
+  $('results-wrap').style.display = 'block';
 
-  const campTxt = isCurrentCamp ? '2026 (actual)' : `${curYear}–${String(curYear + 1).slice(-2)}`;
-  if (allPass) {
-    $('conf-head').textContent = `Sí hay años parecidos en ${dataObj.n}`;
-    pill.className = 'pill ok';
-    pill.textContent = 'Evidencia útil';
-    $('conf-why').textContent = `Para la campaña ${campTxt} hasta ${fechaTxt.toLowerCase()}, encontramos ${analogs.length} años pasados comparables. Son contexto histórico para conversar y planificar, no un pronóstico confirmado.`;
-    $('prob-wrap').style.display = 'block';
-  } else {
-    $('conf-head').textContent = `Pocas coincidencias en ${dataObj.n}`;
-    pill.className = 'pill no';
-    pill.textContent = 'Sin señal útil';
-    $('conf-why').textContent = `Hasta ${fechaTxt.toLowerCase()}, la campaña ${campTxt} no se parece con claridad a las pasadas en esta zona. Revisa las campañas de la tabla una por una y apóyate en tu criterio local. Puedes mover la fecha o tocar otro distrito del mapa.`;
-    $('prob-wrap').style.display = 'none';
+  const vBox = $('verdict-box');
+  vBox.className = `verdict ${curSynthesis.level}`;
+  const vPill = $('verdict-pill');
+  vPill.className = `v-badge ${curSynthesis.level}`;
+  vPill.innerHTML = (curSynthesis.level === 'ok' ? ICO.check(14) : ICO.alert(14)) + `<span>${curSynthesis.statusLabel}</span>`;
+  $('verdict-title').textContent = curSynthesis.verdictTitle;
+  $('verdict-sub').textContent = curSynthesis.verdictSub;
+  $('verdict-tags').innerHTML = curSynthesis.signals.map(sg => `<span class="v-tag">${sg}</span>`).join('');
+
+  // 3 KPIs clave
+  const rainCls = curSynthesis.diffPct < -25 ? 'alert' : (curSynthesis.diffPct < -10 ? 'warn' : 'good');
+  const rainSub = `${curSynthesis.diffPct >= 0 ? '+' : ''}${curSynthesis.diffPct}% vs normal (${Math.round(curSynthesis.sumM)} mm)`;
+
+  let soilVal = 'Sin dato', soilSub = 'Requiere conexión al pronóstico', soilCls = '';
+  if (soilMoisturePct != null) {
+    soilVal = `${soilMoisturePct}%`;
+    if (soilMoisturePct < 18) { soilSub = 'Suelo seco hoy'; soilCls = 'alert'; }
+    else if (soilMoisturePct < 30) { soilSub = 'Humedad media hoy'; soilCls = 'warn'; }
+    else { soilSub = 'Buena humedad hoy'; soilCls = 'good'; }
   }
 
-  $('rules').innerHTML = `
-    <div class="rule ${r1Pass ? 'pass' : 'fail'}">
-      <b>1. ¿Sirvió en el pasado?</b>
-      <span>${r1Pass ? '✅ Sí ayuda en esta fecha' : '⚠️ Muy pronto o ruidoso aquí'}</span>
+  let frostVal = 'Sin dato', frostSub = 'Sin conexión al pronóstico', frostCls = '';
+  if (forecast7 && forecast7.length) {
+    frostVal = `${curSynthesis.minT7.toFixed(1)} °C`;
+    if (curSynthesis.coldDays > 0) {
+      frostSub = `Posible helada en ${curSynthesis.coldDays} día(s)`;
+      frostCls = 'alert';
+    } else if (curSynthesis.minT7 <= 2) {
+      frostSub = `Noches frías${todayWeather && todayWeather.cloud != null ? ` · nubes ${Math.round(todayWeather.cloud)}%` : ''}`;
+      frostCls = 'warn';
+    } else {
+      frostSub = 'Sin riesgo de helada estos días';
+      frostCls = 'good';
+    }
+  }
+
+  $('kpi-grid').innerHTML = `
+    <div class="kpi-card ${rainCls}">
+      <span class="k-top">${ICO.rain(16, 'i-rain')} Lluvia acumulada</span>
+      <b class="k-val">${Math.round(curSynthesis.sumQ)} mm</b>
+      <span class="k-sub">${rainSub}</span>
     </div>
-    <div class="rule ${r2Pass ? 'pass' : 'fail'}">
-      <b>2. ¿Hay años comparables?</b>
-      <span>${r2Pass ? '✅' : '⚠️'} ${analogs.length} años encontrados</span>
+    <div class="kpi-card ${soilCls}">
+      <span class="k-top">${ICO.droplet(16, 'i-rain')} Humedad del suelo hoy</span>
+      <b class="k-val">${soilVal}</b>
+      <span class="k-sub">${soilSub}</span>
     </div>
-    <div class="rule ${r3Pass ? 'pass' : 'fail'}">
-      <b>3. ¿Está dentro de lo visto?</b>
-      <span>${r3Pass ? '✅ Dentro de lo habitual (1981–2025)' : '⚠️ Fuera de lo común'}</span>
+    <div class="kpi-card ${frostCls}">
+      <span class="k-top">${ICO.frost(16, curSynthesis.coldDays > 0 ? 'i-frost' : 'i-mut')} Mínima próx. 7 días</span>
+      <b class="k-val">${frostVal}</b>
+      <span class="k-sub">${frostSub}</span>
     </div>`;
 
-  renderProbBars($('prob-bars'), probsCal, baseRate);
-  $('prob-raw').textContent = `Solo mirando los años más parecidos: ${probs.map(p => Math.round(p * 100) + '%').join(' · ')} (menos · normal · más lluvia).`;
-  renderHonesto();
-  $('dry-summary').textContent = `Pausas secas en los siguientes 2 meses: promedio ~${Math.round(avgDry * 10)} días seguidos (hasta ${maxDry * 10} días en los casos más parecidos).`;
+  renderForecastUI(forecast7);
+  renderActivityTabs();
 
-  const twinsRain = analogs.slice(0, 3).map(a => ({
-    year: a.year,
-    rain: dataObj.rain_rep[a.yrIdx]
-  }));
+  // Referencia histórica simplificada (barra de 3 tramos + 4 años cortos)
+  const pct = probsCal.map(p => Math.round(p * 100));
+  const fixSum = 100 - (pct[0] + pct[1] + pct[2]);
+  pct[1] += fixSum;
+
+  $('hist-conf').textContent = allPass
+    ? `De los ${analogs.length} años desde 1981 que empezaron parecido en esta zona, así continuaron las siguientes 8 semanas (equilibrado con el comportamiento habitual):`
+    : 'Hasta este momento de la campaña, años anteriores en esta zona muestran comportamientos variados sin una señal única dominante:';
+
+  $('hist-bar').innerHTML = `
+    <div class="h-seg bajo" style="width:${pct[0]}%" title="Menos lluvia: ${pct[0]}%">${pct[0] >= 12 ? `${pct[0]}%` : ''}</div>
+    <div class="h-seg normal" style="width:${pct[1]}%" title="Normal: ${pct[1]}%">${pct[1] >= 12 ? `${pct[1]}%` : ''}</div>
+    <div class="h-seg alto" style="width:${pct[2]}%" title="Más lluvia: ${pct[2]}%">${pct[2] >= 12 ? `${pct[2]}%` : ''}</div>`;
+
+  $('hist-leg').innerHTML = `
+    <span><i style="background:var(--alert)"></i>Menos lluvia: <b>${pct[0]}%</b></span>
+    <span><i style="background:var(--warn)"></i>Normal: <b>${pct[1]}%</b></span>
+    <span><i style="background:var(--water)"></i>Más lluvia: <b>${pct[2]}%</b></span>`;
+
+  $('dry-summary').textContent = `En los años más parecidos, las pausas seguidas sin lluvia significativa duraron en promedio ~${Math.round(avgDry * 10)} días (hasta ${maxDry * 10} días en los casos más secos).`;
+
+  $('tw-short').innerHTML = analogs.slice(0, 4).map(a => {
+    const rIdx = refBlock.years ? refBlock.years.indexOf(a.year) : -1;
+    const roni = dataObj.roni_son ? dataObj.roni_son[a.yrIdx] : (rIdx >= 0 && refBlock.roni_son ? refBlock.roni_son[rIdx] : null);
+    return `
+      <div class="tw-card">
+        <b>${a.year}–${String(a.year + 1).slice(-2)} · ${friendlyEnso(roni)}</b>
+        <span>${TERCIL_NAMES[a.tercil]} · pausa seca ~${a.dry * 10} días</span>
+      </div>`;
+  }).join('');
+
+  // Sección "Tu zona en detalle"
+  const zonaBlock = dataObj.isPointMode ? refBlock : dataObj;
+  renderZona(zonaBlock, analogs.slice(0, 3), curCut, allPass, (lLayers[zonaBlock.id] && lLayers[zonaBlock.id].getLatLngs) ? lLayers[zonaBlock.id].getLatLngs() : null);
+
+  // Acordeón detallado opcional
+  const twinsRain = analogs.slice(0, 3).map(a => ({ year: a.year, rain: dataObj.rain_rep[a.yrIdx] }));
   renderDecadalChart($('chart-dek'), {
-    queryRain,
+    queryRain: curRainSeries,
     meanRain: dataObj.mean_rep,
     twinsRain,
     cutLen: curCut,
-    queryLabel: isCurrentCamp ? '2026' : `${curYear}`
+    queryLabel: 'Actual'
   });
 
   $('tw').innerHTML = analogs.slice(0, 8).map(a => {
@@ -744,199 +659,155 @@ function evaluateActive() {
     </tr>`;
   }).join('');
 
-  if (!dataObj.isPointMode) {
-    renderZona(dataObj, analogs.slice(0, 3), curCut, allPass, (lLayers[dataObj.id] && lLayers[dataObj.id].getLatLngs) ? lLayers[dataObj.id].getLatLngs() : null);
-  } else {
-    renderZona(refBlock, analogs.slice(0, 3), curCut, allPass, (lLayers[refBlock.id] && lLayers[refBlock.id].getLatLngs) ? lLayers[refBlock.id].getLatLngs() : null);
-  }
-
-  $('base-note').textContent = `En un año cualquiera en ${dataObj.n}, lo habitual para los próximos 2 meses es: ${Math.round(baseRate[0]*100)}% menos lluvia · ${Math.round(baseRate[1]*100)}% normal · ${Math.round(baseRate[2]*100)}% más lluvia.`;
-
-  document.querySelectorAll('#cases button').forEach(b => b.classList.toggle('on', +b.dataset.yr === curYear));
-  $('sy').value = curYear;
-
-  const srcBadge = $('src');
-  if (dataObj.isPointMode) {
-    srcBadge.className = 'srcb';
-    srcBadge.textContent = `Datos en vivo (1981–${dataObj.latestDate}) · ${dataObj.n}`;
-  } else if (offlineMode) {
-    srcBadge.className = 'srcb off';
-    srcBadge.textContent = `Modo sin conexión (${dataObj.n})`;
-  } else {
-    srcBadge.className = 'srcb';
-    srcBadge.textContent = `Historial distrital 1981–nov 2026 · ${dataObj.n}`;
-  }
+  $('base-note').textContent = `Comportamiento habitual en esta zona para las siguientes 8 semanas: ${Math.round(baseRate[0]*100)}% menos lluvia · ${Math.round(baseRate[1]*100)}% normal · ${Math.round(baseRate[2]*100)}% más lluvia.`;
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   5. SELECCIÓN (DISTRITO / PUNTO EXACTO / GPS) E INIT
+   5. SELECCIÓN DE UBICACIÓN Y ARRANQUE
    ═══════════════════════════════════════════════════════════════ */
 
-function setSourceMode(mode) {
-  sourceMode = mode;
-  $('src-dist').classList.toggle('on', mode === 'dist');
-  $('src-point').classList.toggle('on', mode === 'point');
-  const ps = $('point-status');
-  if (mode === 'dist') {
-    ps.style.display = 'none';
-    ps.className = 'point-banner';
-    curPointData = null;
-    if (lPointMarker && lMap && lMap.hasLayer(lPointMarker)) {
-      lMap.removeLayer(lPointMarker);
-    }
-  } else {
-    ps.style.display = 'block';
-    ps.className = 'point-banner';
-    ps.innerHTML = '📍 <b>Modo punto exacto activo:</b> haz clic sobre cualquier lugar en el mapa real/satelital (o presiona «📡 Usar mi GPS»).';
-  }
-  paintMap();
-}
-
 async function selectDistrict(id) {
-  setSourceMode('dist');
+  sourceMode = 'dist';
+  hasSelection = true;
   curDist = id;
-  markDistrict(id);
-  const block = await loadDistrictBlock(id);
+  $('sd').value = id;
+
+  const d = G.dist[id];
+  $('mn').textContent = `${d.n}, ${d.p}`;
+  $('ms').textContent = `Distrito seleccionado · Entorno aproximado (~5–11 km)`;
+  markSpotOnMap(d.lat, d.lon, d.n);
+  if (lMap) lMap.panTo([d.lat, d.lon]);
+  paintMap();
+
+  setStatus('loading', `Cargando historial y pronóstico de los próximos 7 días para ${d.n}…`);
+  const [block, fcRes] = await Promise.all([
+    loadDistrictBlock(id),
+    consultarPronostico7d(d.lat, d.lon).catch(() => null)
+  ]);
+
   if (offlineMode && id !== block.id) {
     curDist = block.id;
-    markDistrict(curDist);
   }
-  paintMap();
+  curDistrictFc = fcRes;
+  saveLastPlace({ type: 'dist', id: curDist, label: d.n });
+  setStatus('', '');
   evaluateActive();
 }
 
 async function selectExactPoint(lat, lon, label = '') {
   sourceMode = 'point';
-  $('src-dist').classList.remove('on');
-  $('src-point').classList.add('on');
-  markExactPoint(lat, lon, label);
+  hasSelection = true;
+  const nearId = nearestDistrictId(lat, lon);
+  curDist = nearId;
+  $('sd').value = '';
 
-  const ps = $('point-status');
-  ps.style.display = 'block';
-  ps.className = 'point-banner loading';
-  ps.innerHTML = '📡 Buscando 45 años de lluvia y el pronóstico de los próximos 7 días para este lugar…';
+  const showLabel = label || `Zona (${Math.abs(lat).toFixed(3)}° S, ${Math.abs(lon).toFixed(3)}° O)`;
+  $('mn').textContent = showLabel;
+  $('ms').textContent = `Coordenada consultada (${Math.abs(lat).toFixed(3)}° S, ${Math.abs(lon).toFixed(3)}° O) · Entorno aproximado (~5–11 km)`;
+  markSpotOnMap(lat, lon, showLabel);
+  if (lMap) lMap.panTo([lat, lon]);
+  paintMap();
 
+  setStatus('loading', 'Consultando pronóstico de 7 días, suelo hoy y 45 años de historia para esta zona…');
   try {
-    const pt = await consultarPuntoExacto(lat, lon, label);
+    const [pt] = await Promise.all([
+      consultarPuntoExacto(lat, lon, showLabel),
+      loadDistrictBlock(nearId)
+    ]);
     curPointData = pt;
-    markExactPoint(pt.lat, pt.lon, pt.n);
-    ps.className = 'point-banner';
-    ps.innerHTML = `✅ <b>${pt.n}</b> listo · Datos reales hasta <b>${pt.latestDate}</b> y pronóstico de los próximos 7 días.`;
-    if (curYear === 2026) {
-      curCut = Math.min(curCut, pt.rain_cur.length);
-    }
-    paintMap();
+    saveLastPlace({ type: 'point', lat: pt.lat, lon: pt.lon, label: pt.n });
+    setStatus('ready', `Datos actualizados hasta ${pt.latestDate}.`);
     evaluateActive();
   } catch (err) {
-    ps.className = 'point-banner err';
-    ps.innerHTML = `❌ No se pudo consultar este punto (${err.message}). Revisa tu conexión o usa un distrito.`;
+    setStatus('err', `Sin conexión para consultar este punto exacto (${err.message}). Mostrando referencia del distrito cercano ${G.dist[nearId].n}.`);
+    await selectDistrict(nearId);
   }
 }
 
 function useGpsLocation() {
   if (!navigator.geolocation) {
-    const ps = $('point-status');
-    ps.style.display = 'block';
-    ps.className = 'point-banner err';
-    ps.textContent = 'Tu navegador o dispositivo no soporta geolocalización GPS.';
+    setStatus('err', 'Tu navegador no permite usar GPS. Toca directamente tu zona en el mapa.');
     return;
   }
-  setSourceMode('point');
-  const ps = $('point-status');
-  ps.style.display = 'block';
-  ps.className = 'point-banner loading';
-  ps.textContent = '📡 Obteniendo tu ubicación GPS…';
-
+  setStatus('loading', 'Obteniendo tu ubicación actual…');
   navigator.geolocation.getCurrentPosition(
     pos => {
       const { latitude, longitude } = pos.coords;
-      if (lMap) lMap.setView([latitude, longitude], 12);
-      selectExactPoint(latitude, longitude, 'Mi ubicación (GPS)');
+      if (lMap) lMap.setView([latitude, longitude], 11);
+      selectExactPoint(latitude, longitude, 'Mi ubicación actual');
     },
     err => {
-      ps.className = 'point-banner err';
-      ps.textContent = `No se pudo leer tu GPS (${err.message}). Toca un punto directamente en el mapa.`;
+      setStatus('err', `No se pudo obtener tu ubicación (${err.message}). Toca directamente un lugar en el mapa.`);
     },
     { enableHighAccuracy: true, timeout: 10000 }
   );
 }
 
 async function init() {
-  renderTodayBanner(OFFLINE_BLOCK.rain_2026 ? OFFLINE_BLOCK.rain_2026.length : 9);
+  // Insertar iconos SVG en botones fijos
+  $('btn-gps').innerHTML = `${ICO.gps(16)}<span>Usar mi ubicación</span>`;
+  $('btn-change').innerHTML = `${ICO.refresh(15)}<span>Cambiar ubicación</span>`;
+  $('btn-pdf').innerHTML = `${ICO.pdf(16)}<span>Guardar ficha en PDF</span>`;
+
+  $('btn-pdf').onclick = () => window.print();
+  $('btn-change').onclick = () => {
+    $('mp').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   buildMap();
   setupMapEvents();
-  setBasemap('osm');
+  setBasemap('sat');
 
+  // Poblar selector de distritos
   const pv = {};
   G.dist.forEach((d, i) => {
     d.id = i;
     (pv[d.p] = pv[d.p] || []).push(d);
   });
-  $('sd').innerHTML = Object.keys(pv).sort().map(p =>
-    `<optgroup label="${p}">${pv[p].sort((a, b) => a.n.localeCompare(b.n)).map(d =>
-      `<option value="${d.id}">${d.n}</option>`
-    ).join('')}</optgroup>`
-  ).join('');
+  $('sd').innerHTML = '<option value="">Busca tu distrito o toca el mapa…</option>' +
+    Object.keys(pv).sort().map(p =>
+      `<optgroup label="${p}">${pv[p].sort((a, b) => a.n.localeCompare(b.n)).map(d =>
+        `<option value="${d.id}">${d.n}</option>`
+      ).join('')}</optgroup>`
+    ).join('');
 
-  const yrOpts = ['<option value="2026">2026 (en curso)</option>'];
-  for (let y = 2025; y >= 1981; y--) {
-    yrOpts.push(`<option value="${y}">${y}–${String(y + 1).slice(-2)}</option>`);
-  }
-  $('sy').innerHTML = yrOpts.join('');
-
-  const safeFetch = async url => {
-    try { const r = await fetch(url); return r.ok ? await r.json() : null; }
-    catch { return null; }
+  $('sd').onchange = e => {
+    if (e.target.value !== '') selectDistrict(+e.target.value);
   };
-  [UTIL_DATA, VAL_DATA, REG_DATA] = await Promise.all([
-    safeFetch('data/utilidad_puno.json'),
-    safeFetch('data/validacion_honesta.json'),
-    safeFetch('data/registro_prospectivo_2026.json')
-  ]);
-
-  $('src-dist').onclick = () => selectDistrict(curDist);
-  $('src-point').onclick = () => setSourceMode('point');
   $('btn-gps').onclick = useGpsLocation;
-
-  $('sd').onchange = e => selectDistrict(+e.target.value);
-  $('sy').onchange = e => { curYear = +e.target.value; evaluateActive(); };
-  $('sc').oninput  = e => { curCut = +e.target.value; paintMap(); evaluateActive(); };
-
-  document.querySelectorAll('#cases button').forEach(btn => {
-    btn.onclick = () => {
-      curYear = +btn.dataset.yr;
-      if (curYear === 2026) {
-        const dataObj = activeDataObj();
-        const curArr = dataObj.isPointMode ? dataObj.rain_cur : dataObj.rain_2026;
-        curCut = curArr ? Math.max(3, curArr.length) : 9;
-        paintMap();
-      }
-      evaluateActive();
-    };
-  });
-
-  $('mode-util').onclick = () => {
-    mapMode = 'util';
-    $('mode-util').classList.add('on');
-    $('mode-2026').classList.remove('on');
-    paintMap();
-  };
-  $('mode-2026').onclick = () => {
-    mapMode = '2026';
-    $('mode-2026').classList.add('on');
-    $('mode-util').classList.remove('on');
-    paintMap();
-  };
-  $('base-osm').onclick = () => setBasemap('osm');
-  $('base-sat').onclick = () => setBasemap('sat');
+  $('base-sat').onclick  = () => setBasemap('sat');
+  $('base-osm').onclick  = () => setBasemap('osm');
   $('base-nasa').onclick = () => setBasemap('nasa');
-  $('base-svg').onclick = () => setBasemap('svg');
+  $('base-svg').onclick  = () => setBasemap('svg');
+
+  try {
+    const r = await fetch('data/utilidad_puno.json');
+    if (r.ok) UTIL_DATA = await r.json();
+  } catch {}
 
   const params = new URLSearchParams(location.search);
   const qd = parseInt(params.get('d'), 10);
-  await selectDistrict(Number.isInteger(qd) && qd >= 0 && qd < G.dist.length ? qd : OFFLINE_BLOCK.id);
-  if (params.get('modo') === 'punto') {
-    setSourceMode('point');
+  if (Number.isInteger(qd) && qd >= 0 && qd < G.dist.length) {
+    await selectDistrict(qd);
+    return;
+  }
+
+  // Si hubo una consulta previa en este dispositivo, ofrecer acceso rápido en 1 toque
+  const last = loadLastPlace();
+  if (last) {
+    const empty = $('empty-state');
+    const lbl = last.label || 'Último lugar consultado';
+    empty.insertAdjacentHTML('beforeend',
+      `<div style="margin-top:12px"><button type="button" id="btn-last" class="ui-btn primary">${ICO.pin(15)}<span>Volver a consultar: ${lbl}</span></button></div>`
+    );
+    $('btn-last').onclick = () => {
+      if (last.type === 'point' && last.lat != null && last.lon != null) {
+        if (lMap) lMap.setView([last.lat, last.lon], 11);
+        selectExactPoint(last.lat, last.lon, last.label || '');
+      } else if (last.id != null) {
+        selectDistrict(last.id);
+      }
+    };
   }
 }
 

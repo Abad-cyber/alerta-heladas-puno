@@ -45,7 +45,7 @@ class Scene {
     const n = RM ? 0 : Math.floor(w * 320); c.strokeStyle = 'rgba(210,230,250,.75)'; c.lineWidth = 1.4;
     for (let i = 0; i < n; i++) { const d = this.drops[i]; d.y += d.v * dt * .9; if (d.y > 1) { d.y = 0; d.x = Math.random(); } c.beginPath(); c.moveTo(d.x * W, d.y * H); c.lineTo(d.x * W - 4, d.y * H + 14); c.stroke(); }
     const mean = blk.mean_rep[Math.min(Math.round(t), 26)] || 0;
-    $('st' + this.k).innerHTML = `<span>🌧️ <b>${s.r.toFixed(0)} mm</b> en este tramo (normal: ${mean.toFixed(0)} mm)</span><span>💧 Humedad del suelo: <b>${Math.round(s.S)}%</b><i class="mbar"><u style="width:${s.S}%"></u></i></span><span>🥔 Vigor del cultivo: <b>${Math.round(s.G * 100)}%</b><i class="mbar g"><u style="width:${s.G * 100}%"></u></i></span>`;
+    $('st' + this.k).innerHTML = `<span>Lluvia: <b>${s.r.toFixed(0)} mm</b> en este tramo (normal: ${mean.toFixed(0)} mm)</span><span>Humedad del suelo: <b>${Math.round(s.S)}%</b><i class="mbar"><u style="width:${s.S}%"></u></i></span><span>Cobertura verde: <b>${Math.round(s.G * 100)}%</b><i class="mbar g"><u style="width:${s.G * 100}%"></u></i></span>`;
   }
 }
 const label = y => y === 2026 ? '2026 (en curso)' : `${y}–${String(y + 1).slice(-2)}`;
