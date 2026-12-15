@@ -14,7 +14,7 @@
   <header class="pagehead">
     <div class="cont">
       <h1>Explora tu distrito o parcela exacta</h1>
-      <p>Elige tu cultivo, toca un distrito o activa <b>«📍 Tocar punto exacto»</b> sobre el mapa satelital para consultar tu zona con 45 años de historia y pronóstico de 7 días.</p>
+      <p>Toca un distrito o activa <b>«📍 Tocar punto exacto»</b> sobre el mapa satelital para consultar tu zona con 45 años de lluvias reales, humedad del suelo y heladas meteorológicas (≤ 0 °C) a 7 días.</p>
       <p>
         <button type="button" class="printbtn" onclick="window.print()">🖨️ Guardar ficha en PDF</button>
         <span id="src" class="srcb">Cargando datos de Puno…</span>
@@ -22,28 +22,9 @@
     </div>
   </header>
 
-  <section class="crop-bar" id="crops" aria-label="Elige tu cultivo">
-    <button type="button" class="crop-btn on" data-crop="papa">
-      <span class="crop-ico">🥔</span>
-      <span><b>Papa</b><small>Sensible a sequía y helada</small></span>
-    </button>
-    <button type="button" class="crop-btn" data-crop="quinua">
-      <span class="crop-ico">🌾</span>
-      <span><b>Quinua</b><small>Resiste algo más, cuida floración</small></span>
-    </button>
-    <button type="button" class="crop-btn" data-crop="avena">
-      <span class="crop-ico">🌿</span>
-      <span><b>Avena / Cebada</b><small>Forraje y grano andino</small></span>
-    </button>
-    <button type="button" class="crop-btn" data-crop="pastos">
-      <span class="crop-ico">🦙</span>
-      <span><b>Pastos / Alpacas</b><small>Bofedales y reserva de forraje</small></span>
-    </button>
-  </section>
-
   <main>
     <section class="pan" id="pick">
-      <h2>1. Elige tu zona, campaña y etapa del cultivo</h2>
+      <h2>1. Elige tu zona, campaña y fecha de corte</h2>
       <div id="today-banner" class="today-box"></div>
       <div class="grid2">
         <div>
@@ -54,14 +35,6 @@
           <label for="sy">Campaña a revisar</label>
           <select id="sy"></select>
         </div>
-      </div>
-
-      <label>Etapa del cultivo (toca una etapa o mueve la fecha):</label>
-      <div class="stages" id="stages">
-        <button type="button" class="stage-btn" data-cut="6"><b>🌱 Siembra</b><small>Sep – Oct</small></button>
-        <button type="button" class="stage-btn on" data-cut="9"><b>🌿 Brotación</b><small>Nov – Dic</small></button>
-        <button type="button" class="stage-btn" data-cut="15"><b>🌼 Floración</b><small>Ene – Feb</small></button>
-        <button type="button" class="stage-btn" data-cut="21"><b>🧺 Cosecha</b><small>Marzo</small></button>
       </div>
 
       <label for="sc">¿Hasta qué fecha miramos la lluvia? <b id="cut-lbl" style="color:var(--amb)">Fines de noviembre</b></label>
@@ -102,7 +75,6 @@
         </div>
         <p id="reg-note" class="note" style="display:none"></p>
         <p id="honest-note" class="note"></p>
-        <div id="agro-guide" class="agro-box"></div>
       </div>
     </section>
 
@@ -204,6 +176,6 @@
   </main>
 
   <script src="js/sitio.js?v=6"></script>
-  <script type="module" src="js/app.js?v=15"></script>
+  <script type="module" src="js/app.js?v=16"></script>
 </body>
 </html>

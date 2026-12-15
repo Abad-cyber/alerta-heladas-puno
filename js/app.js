@@ -18,61 +18,15 @@ import { renderHermanos }                             from './huellas.js';
 import { consultarPuntoExacto }                       from './punto_api.js';
 
 /* ═══════════════════════════════════════════════════════════════
-   1. CONFIGURACIÓN, CULTIVOS Y ESTADO
+   1. CONFIGURACIÓN Y ESTADO
    ═══════════════════════════════════════════════════════════════ */
 
-const TOP_M_YEARS  = 15;
-const MIN_ANALOGS  = 10;
+const TOP_M_YEARS   = 15;
+const MIN_ANALOGS   = 10;
+const FROST_THR_C   = 0;    // umbral meteorológico general de helada (0 °C)
 const ALPHA_GEMELAS = 0.25; // mezcla publicada: 25% años parecidos + 75% climatología habitual
-const TERCIL_NAMES = ['Menos lluvia', 'Normal', 'Más lluvia'];
-const TERCIL_CLS   = ['bajo', 'normal', 'alto'];
-
-const CROPS = {
-  papa: {
-    label: 'Papa',
-    frostThr: 2,
-    frostNote: 'La papa sufre daño desde +2 °C en hojas o 0 °C en brotes.',
-    tips: {
-      early: 'Antes o al inicio de la siembra de papa: verifica humedad suficiente para evitar brotes débiles.',
-      sprout: 'En emergencia/aporque de papa: una pausa seca larga retrasa el estolón y aumenta riesgo de gorgojo.',
-      bloom: 'En floración y tuberización: etapa crítica; déficit de lluvia reduce calibre de tubérculo.',
-      harvest: 'Hacia madurez y cosecha de papa: lluvia excesiva al final dificulta escarbe y favorece pudrición.'
-    }
-  },
-  quinua: {
-    label: 'Quinua',
-    frostThr: 0,
-    frostNote: 'La quinua tolera heladas leves en etapa vegetativa, pero sufre bajo 0 °C en floración.',
-    tips: {
-      early: 'En siembra de quinua: aprovecha las primeras lluvias parejas; evita encharcamiento inicial.',
-      sprout: 'En ramificación de quinua: resiste pausas moderadas mejor que la papa, pero vigila plagas.',
-      bloom: 'En panojamiento y floración de quinua: heladas bajo 0 °C o sequía severa reducen el llenado de grano.',
-      harvest: 'En maduración y trilla de quinua: lluvias tardías en marzo–abril manchan el grano y complican secado.'
-    }
-  },
-  avena: {
-    label: 'Avena / Cebada',
-    frostThr: -2,
-    frostNote: 'La avena y cebada resisten hasta -2 °C en macollaje; la floración es más sensible.',
-    tips: {
-      early: 'En siembra de forraje: si el inicio viene seco, prioriza parcelas con mayor retención.',
-      sprout: 'En macollaje de avena/cebada: lluvias continuas aseguran buena altura de planta para forraje.',
-      bloom: 'En espigado y llenado: una racha seca prolongada baja el peso de heno y grano.',
-      harvest: 'En corte y henificado: revisa el pronóstico para elegir días secos antes de cortar.'
-    }
-  },
-  pastos: {
-    label: 'Pastos / Alpacas',
-    frostThr: -4,
-    frostNote: 'Los pastos altoandinos soportan frío fuerte, pero pausas secas prolongadas reducen rebrote.',
-    tips: {
-      early: 'Inicio de rebrote en bofedales y praderas: clave para recuperar peso tras la época seca.',
-      sprout: 'Crecimiento de pasturas: vigila si la tendencia marca menos lluvia para reservar heno a tiempo.',
-      bloom: 'Pico de pasto verde y empadre: aprovecha la humedad máxima para ensilaje o reserva.',
-      harvest: 'Cierre de lluvias: planifica rotación de canchas y reserva de agua/forraje para invierno.'
-    }
-  }
-};
+const TERCIL_NAMES  = ['Menos lluvia', 'Normal', 'Más lluvia'];
+const TERCIL_CLS    = ['bajo', 'normal', 'alto'];
 
 function friendlyCutName(cut) {
   const mesMap = ['septiembre', 'octubre', 'noviembre', 'diciembre', 'enero', 'febrero', 'marzo'];
@@ -104,7 +58,6 @@ let curCut       = 9;
 let mapMode      = 'util';   // 'util' | '2026'
 let baseMode     = 'osm';    // 'osm' | 'sat' | 'nasa' | 'svg'
 let sourceMode   = 'dist';   // 'dist' | 'point'
-let curCrop      = 'papa';
 let curPointData = null;
 let offlineMode  = false;
 let lMap         = null;
@@ -118,11 +71,11 @@ function renderTodayBanner(latestDekCount = 9) {
   const m = now.getMonth() + 1;
   let epoca = '';
   if (m >= 9 && m <= 11) {
-    epoca = 'Inicio de lluvias y siembra (sep–nov)';
+    epoca = 'Inicio de temporada de lluvias (sep–nov)';
   } else if (m === 12 || m <= 2) {
-    epoca = 'Temporada principal de lluvias · crecimiento y floración (dic–feb)';
+    epoca = 'Temporada principal de lluvias (dic–feb)';
   } else if (m >= 3 && m <= 5) {
-    epoca = 'Cierre de lluvias y cosecha (mar–may)';
+    epoca = 'Cierre de temporada de lluvias (mar–may)';
   } else {
     epoca = 'Época seca y heladas (jun–ago · entre campañas)';
   }
@@ -133,48 +86,6 @@ function renderTodayBanner(latestDekCount = 9) {
       `📅 <b>Hoy: ${fechaHoy}</b> · Época en Puno: <b>${epoca}</b>.<br>` +
       `<small style="color:var(--mut)">Último tramo disponible en 2026–27 (${modoTag}): <b>${friendlyCutName(latestDekCount)}</b> (${latestDekCount * 10} días desde el 1 de septiembre).</small>`;
   }
-}
-
-function cropStageGuide(cut, cropKey = curCrop) {
-  const crop = CROPS[cropKey] || CROPS.papa;
-  if (cut <= 6) {
-    return {
-      etapa: `Siembra (${crop.label} · Sep–Oct)`,
-      foco: crop.tips.early,
-      items: [
-        'Compara si las barras amarillas ya alcanzan la línea blanca normal antes de arriesgar semilla.',
-        'Revisa cuántos días seguidos duraron las <b>pausas secas</b> en las campañas gemelas.'
-      ]
-    };
-  }
-  if (cut <= 12) {
-    return {
-      etapa: `Brotación y crecimiento (${crop.label} · Nov–Dic)`,
-      foco: crop.tips.sprout,
-      items: [
-        'Si la pausa seca esperada supera 20–30 días, prioriza aporque oportuno o riego de auxilio.',
-        crop.frostNote
-      ]
-    };
-  }
-  if (cut <= 18) {
-    return {
-      etapa: `Floración y llenado (${crop.label} · Ene–Feb)`,
-      foco: crop.tips.bloom,
-      items: [
-        'Revisa el riesgo de <b>Menos lluvia</b> frente a lo normal: es el momento más sensible de la campaña.',
-        'Si marca <b>Más lluvia</b>, cuida los surcos de drenaje en pampa para evitar pudriciones.'
-      ]
-    };
-  }
-  return {
-    etapa: `Maduración y cosecha (${crop.label} · Marzo+)`,
-    foco: crop.tips.harvest,
-    items: [
-      'Anticipa si habrá lluvias tardías hacia abril–mayo para proteger secado y almacenamiento.',
-      crop.frostNote
-    ]
-  };
 }
 
 const BLOCK_CACHE = {};
@@ -587,9 +498,7 @@ function buildCutVectors(dataObj, cut, exclYearIdx) {
    4. KPIs VISUALES, PRONÓSTICO 7D, CONTROL Y HONESTIDAD CIENTÍFICA
    ═══════════════════════════════════════════════════════════════ */
 
-function renderCropCards({ dataObj, queryRain, meanRain, curCutVal, allPass, probsCal, avgDry }) {
-  const crop = CROPS[curCrop] || CROPS.papa;
-
+function renderKpiCards({ dataObj, queryRain, meanRain, curCutVal, allPass, probsCal, avgDry }) {
   const sumQ = queryRain.slice(0, curCutVal).reduce((s, v) => s + v, 0);
   const sumM = meanRain.slice(0, curCutVal).reduce((s, v) => s + v, 0);
   const diffPct = sumM > 0 ? Math.round((sumQ / sumM - 1) * 100) : 0;
@@ -600,8 +509,8 @@ function renderCropCards({ dataObj, queryRain, meanRain, curCutVal, allPass, pro
   if (dataObj.isPointMode && dataObj.soilMoisturePct != null) {
     const sm = dataObj.soilMoisturePct;
     soilVal = `${sm}%`;
-    if (sm < 18) { soilSub = 'Suelo seco · vigila siembra'; soilCls = 'alert'; }
-    else if (sm < 30) { soilSub = 'Humedad media disponible'; soilCls = 'warn'; }
+    if (sm < 18) { soilSub = 'Humedad superficial baja'; soilCls = 'alert'; }
+    else if (sm < 30) { soilSub = 'Humedad superficial media'; soilCls = 'warn'; }
     else { soilSub = 'Buena reserva superficial'; soilCls = 'good'; }
   } else {
     const lastQ = queryRain[curCutVal - 1] ?? 0;
@@ -614,16 +523,16 @@ function renderCropCards({ dataObj, queryRain, meanRain, curCutVal, allPass, pro
   let frostVal = 'Modo distrito', frostSub = 'Activa «📍 Tocar punto exacto» para ver °C mínimos', frostCls = '';
   if (dataObj.isPointMode && dataObj.forecast7 && dataObj.forecast7.length) {
     const minT = Math.min(...dataObj.forecast7.map(d => d.tmin));
-    const coldDays = dataObj.forecast7.filter(d => d.tmin <= crop.frostThr).length;
+    const coldDays = dataObj.forecast7.filter(d => d.tmin <= FROST_THR_C).length;
     frostVal = `${minT.toFixed(1)} °C`;
     if (coldDays > 0) {
-      frostSub = `Alerta ${crop.label}: ${coldDays} día(s) ≤ ${crop.frostThr}°C`;
+      frostSub = `Helada meteorológica: ${coldDays} día(s) ≤ ${FROST_THR_C}°C`;
       frostCls = 'alert';
-    } else if (minT <= crop.frostThr + 2) {
-      frostSub = `Noches frías para ${crop.label} (vigilar)`;
+    } else if (minT <= FROST_THR_C + 2) {
+      frostSub = 'Noches frías (cerca de 0 °C)';
       frostCls = 'warn';
     } else {
-      frostSub = `Sin helada crítica para ${crop.label}`;
+      frostSub = 'Sin helada meteorológica (≤ 0 °C)';
       frostCls = 'good';
     }
   }
@@ -669,13 +578,12 @@ function renderForecast7(fc7) {
     grid.innerHTML = '';
     return;
   }
-  const crop = CROPS[curCrop] || CROPS.papa;
   const dias = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
   wrap.style.display = 'block';
   grid.innerHTML = fc7.slice(0, 7).map(d => {
     const dt = new Date(d.date + 'T12:00:00');
     const lbl = `${dias[dt.getDay()]} ${dt.getDate()}`;
-    const isFrost = d.tmin <= crop.frostThr;
+    const isFrost = d.tmin <= FROST_THR_C;
     const ico = isFrost ? '❄️' : (d.rain >= 5 ? '🌧️' : (d.rain >= 1 ? '🌦️' : '☀️'));
     return `
       <div class="fc-day ${isFrost ? 'frost' : ''}">
@@ -685,13 +593,6 @@ function renderForecast7(fc7) {
         <span>${Math.round(d.tmin)}° / ${Math.round(d.tmax)}°</span>
       </div>`;
   }).join('');
-}
-
-function syncStageButtons() {
-  const target = curCut <= 6 ? 6 : (curCut <= 12 ? 9 : (curCut <= 18 ? 15 : 21));
-  document.querySelectorAll('#stages .stage-btn').forEach(b => {
-    b.classList.toggle('on', +b.dataset.cut === target);
-  });
 }
 
 function fmtS(v) { return (v >= 0 ? '+' : '') + v.toFixed(3).replace('.', ','); }
@@ -746,7 +647,6 @@ function evaluateActive() {
   $('sc').value = curCut;
   const fechaTxt = friendlyCutName(curCut);
   $('cut-lbl').textContent = `${fechaTxt} (${curCut * 10} días desde septiembre)`;
-  syncStageButtons();
   renderTodayBanner(Math.max(3, curRainSeries.length));
 
   const ci = curCut - 3;
@@ -807,7 +707,7 @@ function evaluateActive() {
   const avgDry = analogs.reduce((s, a, i) => s + a.dry * (weights[i] / wSum), 0);
   const maxDry = analogs.length ? Math.max(...analogs.slice(0, 5).map(a => a.dry)) : 0;
 
-  renderCropCards({
+  renderKpiCards({
     dataObj,
     queryRain,
     meanRain: dataObj.mean_rep,
@@ -855,12 +755,6 @@ function evaluateActive() {
   $('prob-raw').textContent = `Años parecidos sin ajustar: ${probs.map(p => Math.round(p * 100) + '%').join(' · ')} (menos · normal · más lluvia). Se mezclan con lo habitual porque, probados con años anteriores, los años parecidos solos exageran.`;
   renderHonesto(refBlock, isCurrentCamp);
   $('dry-summary').textContent = `Pausas secas en los siguientes 2 meses: promedio ~${Math.round(avgDry * 10)} días seguidos (hasta ${maxDry * 10} días en los casos más parecidos).`;
-
-  const ag = cropStageGuide(curCut, curCrop);
-  $('agro-guide').innerHTML = `
-    <div><b>🌱 Referencia agrícola — ${ag.etapa}</b></div>
-    <div style="margin-top:4px;color:var(--mut)">${ag.foco}</div>
-    <ul>${ag.items.map(it => `<li>${it}</li>`).join('')}</ul>`;
 
   const twinsRain = analogs.slice(0, 3).map(a => ({
     year: a.year,
@@ -1032,15 +926,6 @@ function setSourceMode(mode) {
   paintMap();
 }
 
-function setCrop(cropKey) {
-  if (!CROPS[cropKey]) return;
-  curCrop = cropKey;
-  document.querySelectorAll('#crops .crop-btn').forEach(b => {
-    b.classList.toggle('on', b.dataset.crop === cropKey);
-  });
-  evaluateActive();
-}
-
 async function selectDistrict(id) {
   setSourceMode('dist');
   curDist = id;
@@ -1154,9 +1039,6 @@ async function init() {
     $('prelim-info').textContent = 'Disponible al ejecutar con servidor local o GitHub Pages.';
   }
 
-  document.querySelectorAll('#crops .crop-btn').forEach(btn => {
-    btn.onclick = () => setCrop(btn.dataset.crop);
-  });
   $('src-dist').onclick = () => selectDistrict(curDist);
   $('src-point').onclick = () => setSourceMode('point');
   $('btn-gps').onclick = useGpsLocation;
@@ -1164,20 +1046,6 @@ async function init() {
   $('sd').onchange = e => selectDistrict(+e.target.value);
   $('sy').onchange = e => { curYear = +e.target.value; evaluateActive(); };
   $('sc').oninput  = e => { curCut = +e.target.value; paintMap(); evaluateActive(); };
-
-  document.querySelectorAll('#stages .stage-btn').forEach(btn => {
-    btn.onclick = () => {
-      const targetCut = +btn.dataset.cut;
-      const dataObj = activeDataObj();
-      const max2026 = Math.max(3, (dataObj.isPointMode ? dataObj.rain_cur : dataObj.rain_2026).length);
-      if (curYear === 2026 && targetCut > max2026) {
-        curYear = dataObj.years[dataObj.years.length - 1] || 2025;
-      }
-      curCut = targetCut;
-      paintMap();
-      evaluateActive();
-    };
-  });
 
   document.querySelectorAll('#cases button').forEach(btn => {
     btn.onclick = () => {
