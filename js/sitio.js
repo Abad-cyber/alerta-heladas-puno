@@ -1,4 +1,4 @@
-const P=[['index.html','Inicio'],['explorar.html','Explorar'],['comparar.html','Comparar'],['simulador.html','Simulador'],['motor.html','El motor'],['datos.html','Datos']];
+const P=[['index.html','Inicio'],['explorar.html','Explorar'],['comparar.html','Comparar'],['simulador.html','Simulador']];
 const cur=location.pathname.split('/').pop()||'index.html';
 document.body.insertAdjacentHTML('afterbegin',`<nav class="topnav"><div class="cont"><a class="brand" href="index.html">Campañas Gemelas <i>Puno</i></a><div class="links">${P.map(([h,t])=>`<a href="${h}" class="${h===cur?'on':''}">${t}</a>`).join('')}</div></div></nav>`);
 document.body.insertAdjacentHTML('beforeend',`<footer class="foot"><div class="cont"><b>Campañas Gemelas Puno</b> · Consulta histórica de lluvia por distrito, región Puno.<br>Datos: lluvia satelital CHIRPS v3 · índices El Niño NOAA · límites Natural Earth · imágenes Esri y NASA GIBS.<br><b>Aviso:</b> guía histórica de apoyo; no es pronóstico oficial y no reemplaza a SENAMHI. <a href="explorar.html">Ir a la herramienta</a></div></footer>`);
