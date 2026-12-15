@@ -432,19 +432,22 @@ function renderForecastUI(fc7) {
   hero.innerHTML = fc7.slice(0, 3).map((d, idx) => {
     const dt = new Date(d.date + 'T12:00:00');
     const isFrost = d.tmin <= FROST_THR_C;
-    const probTxt = d.prob != null ? `Prob. ${Math.round(d.prob)}%` : '';
+    const rainLabel = d.rain < 0.3
+      ? 'Sin lluvia (0 mm)'
+      : `${d.rain >= 6 ? 'Lluvia fuerte' : 'Lluvia ligera'} · ${d.rain.toFixed(1)} mm`;
+    const probTxt = (d.prob != null && d.prob >= 25) ? ` (${Math.round(d.prob)}% chance)` : '';
     const subMeta = isFrost
-      ? `<span style="color:var(--alert);font-weight:600">Helada posible</span>`
-      : `<span>${d.wind != null ? `Viento ${Math.round(d.wind)} km/h` : ''}</span>`;
+      ? `<span style="color:var(--alert);font-weight:600">Posible helada</span>`
+      : `<span>${d.wind != null && d.wind >= 25 ? `Viento ${Math.round(d.wind)} km/h` : ''}</span>`;
     return `
       <div class="fc-big ${isFrost ? 'frost' : ''}">
         <div class="fc-big-head">
           <b>${relNames[idx]} · ${diasCortos[dt.getDay()]} ${dt.getDate()}</b>
           ${weatherIcon(d, FROST_THR_C, 24)}
         </div>
-        <div class="fc-big-rain">${d.rain.toFixed(1)} mm ${probTxt ? `<small style="font-weight:500;color:var(--mut)">(${probTxt})</small>` : ''}</div>
+        <div class="fc-big-rain">${rainLabel}${probTxt ? `<small style="font-weight:500;color:var(--mut)">${probTxt}</small>` : ''}</div>
         <div class="fc-big-meta">
-          <span>Mín ${Math.round(d.tmin)} °C · Máx ${Math.round(d.tmax)} °C</span>
+          <span>Noche ${Math.round(d.tmin)} °C · Día ${Math.round(d.tmax)} °C</span>
           ${subMeta}
         </div>
       </div>`;
@@ -457,7 +460,7 @@ function renderForecastUI(fc7) {
       <div class="fc-small ${isFrost ? 'frost' : ''}">
         <b>${diasCortos[dt.getDay()]} ${dt.getDate()}</b>
         <div style="margin:4px 0">${weatherIcon(d, FROST_THR_C, 20)}</div>
-        <span class="rain-sm">${d.rain.toFixed(1)} mm${d.prob != null ? ` · ${Math.round(d.prob)}%` : ''}</span>
+        <span class="rain-sm">${d.rain < 0.3 ? '0 mm' : `${d.rain.toFixed(1)} mm`}${d.prob != null && d.prob >= 30 ? ` · ${Math.round(d.prob)}%` : ''}</span>
         <span>${Math.round(d.tmin)}° / ${Math.round(d.tmax)}°</span>
       </div>`;
   }).join('');
@@ -557,24 +560,28 @@ function evaluateActive() {
 
   // 3 KPIs clave
   const rainCls = curSynthesis.diffPct < -25 ? 'alert' : (curSynthesis.diffPct < -10 ? 'warn' : 'good');
-  const rainSub = `${curSynthesis.diffPct >= 0 ? '+' : ''}${curSynthesis.diffPct}% vs normal (${Math.round(curSynthesis.sumM)} mm)`;
+  const rainSub = curSynthesis.diffPct < -10
+    ? `${Math.abs(curSynthesis.diffPct)}% menos de lo normal (${Math.round(curSynthesis.sumM)} mm)`
+    : (curSynthesis.diffPct > 10
+      ? `${curSynthesis.diffPct}% más que otros años (${Math.round(curSynthesis.sumM)} mm)`
+      : `Parecido a lo normal (${Math.round(curSynthesis.sumM)} mm)`);
 
-  let soilVal = 'Sin dato', soilSub = 'Requiere conexión al pronóstico', soilCls = '';
+  let soilVal = 'Sin dato', soilSub = 'Requiere conexión para ver hoy', soilCls = '';
   if (soilMoisturePct != null) {
     soilVal = `${soilMoisturePct}%`;
-    if (soilMoisturePct < 18) { soilSub = 'Suelo seco hoy'; soilCls = 'alert'; }
+    if (soilMoisturePct < 18) { soilSub = 'Tierra seca hoy'; soilCls = 'alert'; }
     else if (soilMoisturePct < 30) { soilSub = 'Humedad media hoy'; soilCls = 'warn'; }
-    else { soilSub = 'Buena humedad hoy'; soilCls = 'good'; }
+    else { soilSub = 'Tierra con buena humedad'; soilCls = 'good'; }
   }
 
   let frostVal = 'Sin dato', frostSub = 'Sin conexión al pronóstico', frostCls = '';
   if (forecast7 && forecast7.length) {
     frostVal = `${curSynthesis.minT7.toFixed(1)} °C`;
     if (curSynthesis.coldDays > 0) {
-      frostSub = `Posible helada en ${curSynthesis.coldDays} día(s)`;
+      frostSub = `${curSynthesis.coldDays} madrugada(s) con posible helada`;
       frostCls = 'alert';
     } else if (curSynthesis.minT7 <= 2) {
-      frostSub = `Noches frías${todayWeather && todayWeather.cloud != null ? ` · nubes ${Math.round(todayWeather.cloud)}%` : ''}`;
+      frostSub = `Noches frías${todayWeather && todayWeather.cloud != null ? ` (nubes ${Math.round(todayWeather.cloud)}%)` : ''}`;
       frostCls = 'warn';
     } else {
       frostSub = 'Sin riesgo de helada estos días';
@@ -584,17 +591,17 @@ function evaluateActive() {
 
   $('kpi-grid').innerHTML = `
     <div class="kpi-card ${rainCls}">
-      <span class="k-top">${ICO.rain(16, 'i-rain')} Lluvia acumulada</span>
+      <span class="k-top">${ICO.rain(16, 'i-rain')} Lluvia de la temporada</span>
       <b class="k-val">${Math.round(curSynthesis.sumQ)} mm</b>
       <span class="k-sub">${rainSub}</span>
     </div>
     <div class="kpi-card ${soilCls}">
-      <span class="k-top">${ICO.droplet(16, 'i-rain')} Humedad del suelo hoy</span>
+      <span class="k-top">${ICO.droplet(16, 'i-rain')} Humedad de la tierra hoy</span>
       <b class="k-val">${soilVal}</b>
       <span class="k-sub">${soilSub}</span>
     </div>
     <div class="kpi-card ${frostCls}">
-      <span class="k-top">${ICO.frost(16, curSynthesis.coldDays > 0 ? 'i-frost' : 'i-mut')} Mínima próx. 7 días</span>
+      <span class="k-top">${ICO.frost(16, curSynthesis.coldDays > 0 ? 'i-frost' : 'i-mut')} Frío más fuerte (7 días)</span>
       <b class="k-val">${frostVal}</b>
       <span class="k-sub">${frostSub}</span>
     </div>`;
@@ -608,8 +615,8 @@ function evaluateActive() {
   pct[1] += fixSum;
 
   $('hist-conf').textContent = allPass
-    ? `De los ${analogs.length} años desde 1981 que empezaron parecido en esta zona, así continuaron las siguientes 8 semanas (equilibrado con el comportamiento habitual):`
-    : 'Hasta este momento de la campaña, años anteriores en esta zona muestran comportamientos variados sin una señal única dominante:';
+    ? `De los ${analogs.length} años pasados que empezaron como este, así siguieron los próximos 2 meses:`
+    : 'En años anteriores esta zona no siguió un patrón único; guíate principalmente por el pronóstico de los próximos 7 días:';
 
   $('hist-bar').innerHTML = `
     <div class="h-seg bajo" style="width:${pct[0]}%" title="Menos lluvia: ${pct[0]}%">${pct[0] >= 12 ? `${pct[0]}%` : ''}</div>
@@ -621,15 +628,15 @@ function evaluateActive() {
     <span><i style="background:var(--warn)"></i>Normal: <b>${pct[1]}%</b></span>
     <span><i style="background:var(--water)"></i>Más lluvia: <b>${pct[2]}%</b></span>`;
 
-  $('dry-summary').textContent = `En los años más parecidos, las pausas seguidas sin lluvia significativa duraron en promedio ~${Math.round(avgDry * 10)} días (hasta ${maxDry * 10} días en los casos más secos).`;
+  $('dry-summary').textContent = `En esos años parecidos, las pausas sin buena lluvia duraron unos ~${Math.round(avgDry * 10)} días seguidos (hasta ~${maxDry * 10} días en los más secos).`;
 
   $('tw-short').innerHTML = analogs.slice(0, 4).map(a => {
     const rIdx = refBlock.years ? refBlock.years.indexOf(a.year) : -1;
     const roni = dataObj.roni_son ? dataObj.roni_son[a.yrIdx] : (rIdx >= 0 && refBlock.roni_son ? refBlock.roni_son[rIdx] : null);
     return `
       <div class="tw-card">
-        <b>${a.year}–${String(a.year + 1).slice(-2)} · ${friendlyEnso(roni)}</b>
-        <span>${TERCIL_NAMES[a.tercil]} · pausa seca ~${a.dry * 10} días</span>
+        <b>${a.year}–${String(a.year + 1).slice(-2)} (${friendlyEnso(roni)})</b>
+        <span>${TERCIL_NAMES[a.tercil]} · ~${a.dry * 10} días sin lluvia</span>
       </div>`;
   }).join('');
 
@@ -711,14 +718,14 @@ async function selectExactPoint(lat, lon, label = '') {
   curDist = nearId;
   $('sd').value = '';
 
-  const showLabel = label || `Zona (${Math.abs(lat).toFixed(3)}° S, ${Math.abs(lon).toFixed(3)}° O)`;
+  const showLabel = label || `Zona elegida (${Math.abs(lat).toFixed(2)}° S, ${Math.abs(lon).toFixed(2)}° O)`;
   $('mn').textContent = showLabel;
-  $('ms').textContent = `Coordenada consultada (${Math.abs(lat).toFixed(3)}° S, ${Math.abs(lon).toFixed(3)}° O) · Entorno aproximado (~5–11 km)`;
+  $('ms').textContent = `Datos del clima para tu zona (unos 5 a 10 km alrededor)`;
   markSpotOnMap(lat, lon, showLabel);
   if (lMap) lMap.panTo([lat, lon]);
   paintMap();
 
-  setStatus('loading', 'Consultando pronóstico de 7 días y suelo para esta ubicación…');
+  setStatus('loading', 'Buscando el clima de los próximos 7 días y la humedad de la tierra…');
   const [fcRes] = await Promise.all([
     consultarPronostico7d(lat, lon).catch(() => null),
     loadDistrictBlock(nearId)
@@ -731,9 +738,9 @@ async function selectExactPoint(lat, lon, label = '') {
   evaluateActive();
 
   if (fcRes) {
-    setStatus('ready', `Pronóstico en vivo listo (${fcRes.latestDate}) · referencia histórica zonal (~5 km).`);
+    setStatus('ready', `Clima actualizado hasta el ${fcRes.latestDate} para esta zona.`);
   } else {
-    setStatus('err', `Sin respuesta del pronóstico en vivo; mostrando referencia histórica de ${G.dist[nearId].n}.`);
+    setStatus('err', `Sin conexión al pronóstico en vivo; mostrando historia de ${G.dist[nearId].n}.`);
   }
 
   // En segundo plano (no bloquea la pantalla): intentar serie ERA5 1981-hoy específica de la coordenada
@@ -742,7 +749,7 @@ async function selectExactPoint(lat, lon, label = '') {
       if (reqId !== activeReqId) return;
       curPointData = pt;
       sourceMode = 'point';
-      setStatus('ready', `Pronóstico e historial propio (1981–${pt.latestDate}) listos.`);
+      setStatus('ready', `Clima e historia completa de este lugar actualizados hasta el ${pt.latestDate}.`);
       evaluateActive();
     })
     .catch(() => {

@@ -57,82 +57,82 @@ export function generarSintesis({
 
   if (hasFc) {
     if (coldDays > 0 && wetNext3) {
-      verdictTitle = `Lluvia probable en los próximos 3 días (${Math.round(rain3Sum)} mm aprox.) y noches con posible helada hasta ${minT7.toFixed(1)} °C.`;
+      verdictTitle = `Se esperan lluvias entre hoy y pasado mañana (${Math.round(rain3Sum)} mm) y noches con posible helada (hasta ${minT7.toFixed(1)} °C).`;
     } else if (coldDays > 0) {
-      verdictTitle = `Se esperan ${coldDays} noche(s) con posible helada (hasta ${minT7.toFixed(1)} °C) y poca lluvia esta semana.`;
+      verdictTitle = `Vienen ${coldDays} madrugada(s) con posible helada (hasta ${minT7.toFixed(1)} °C) y poca lluvia esta semana.`;
     } else if (heavyWeek) {
-      verdictTitle = `Semana lluviosa prevista (alrededor de ${Math.round(rain7Sum)} mm en 7 días); cuida desagües y zonas bajas.`;
+      verdictTitle = `Semana con bastante lluvia prevista (unos ${Math.round(rain7Sum)} mm en 7 días); cuida desagües y zonas bajas.`;
     } else if (wetNext3) {
-      verdictTitle = `Lluvias probables entre hoy y pasado mañana (${Math.round(rain3Sum)} mm aprox.), sin heladas previstas.`;
+      verdictTitle = `Probables lluvias entre hoy y pasado mañana (${Math.round(rain3Sum)} mm), sin heladas previstas.`;
     } else if (minT7 != null && minT7 <= 2) {
-      verdictTitle = `Días mayormente secos esta semana, pero con noches frías (mínima cerca de ${minT7.toFixed(1)} °C).`;
+      verdictTitle = `Días mayormente secos esta semana, pero con noches frías (cerca de ${minT7.toFixed(1)} °C).`;
     } else if (drySoil) {
-      verdictTitle = `Pocas lluvias en los próximos 7 días y suelo seco hoy (${soilMoisturePct}%); administra bien el agua.`;
+      verdictTitle = `Poca lluvia en los próximos 7 días y tierra seca hoy (${soilMoisturePct}%); cuida las reservas de agua.`;
     } else {
-      verdictTitle = `Días relativamente estables esta semana (${Math.round(rain7Sum)} mm esperados y mínimas sobre ${minT7 != null ? minT7.toFixed(1) : '2'} °C).`;
+      verdictTitle = `Semana tranquila, con lluvias leves o aisladas (${Math.round(rain7Sum)} mm) y sin heladas fuertes (noches sobre ${minT7 != null ? minT7.toFixed(1) : '2'} °C).`;
     }
   } else {
     verdictTitle = diffPct < -20
-      ? `La temporada viene con ${Math.abs(diffPct)}% menos lluvia que lo normal para esta fecha.`
-      : 'Lluvia acumulada dentro de lo habitual hasta esta fecha.';
+      ? `Esta temporada lleva ${Math.abs(diffPct)}% menos lluvia que otros años hasta esta fecha.`
+      : 'Lluvia acumulada normal en lo que va de la temporada.';
   }
 
   let verdictSub = '';
   if (allPass) {
     if (histDry) {
-      verdictSub = `En las próximas 4–8 semanas, los años pasados que empezaron parecido tendieron a traer menos lluvia (pausas secas de ~${Math.round(avgDry * 10)} días). Úsalo como referencia, no como pronóstico seguro.`;
+      verdictSub = `En otros años que empezaron igual, los siguientes 2 meses tuvieron menos lluvia de lo común (con pausas de ~${Math.round(avgDry * 10)} días sin llover). Tómelo como guía de referencia.`;
     } else if (histWet) {
-      verdictSub = `En años pasados parecidos, las semanas siguientes trajeron más lluvia de lo normal (pausas secas cortas de ~${Math.round(avgDry * 10)} días).`;
+      verdictSub = `En otros años que empezaron igual, los siguientes 2 meses trajeron más lluvia que lo común (pausas cortas de ~${Math.round(avgDry * 10)} días).`;
     } else {
-      verdictSub = `En años pasados que empezaron parecido, los siguientes 2 meses se mantuvieron cerca de lo normal (pausas secas de ~${Math.round(avgDry * 10)} días).`;
+      verdictSub = `En otros años parecidos, los siguientes 2 meses vinieron normales (con pausas de ~${Math.round(avgDry * 10)} días sin buena lluvia).`;
     }
   } else {
-    verdictSub = 'En el historial de años anteriores no hay una tendencia clara para las próximas semanas; apóyate principalmente en el pronóstico de 7 días y el estado del suelo.';
+    verdictSub = 'En años pasados no hubo un mismo patrón para los próximos 2 meses en esta zona; guíate principalmente por el pronóstico de los próximos 7 días.';
   }
 
   // Señales rápidas detectadas
   const signals = [];
-  if (coldDays > 0) signals.push(`Helada probable (≤ 0 °C) en ${coldDays} día(s)`);
-  else if (clearColdNight) signals.push('Madrugada despejada fría');
-  if (wetNext3) signals.push(`Lluvia probable en 1–3 días (hasta ${Math.round(maxProb3)}%)`);
-  if (drySoil) signals.push(`Suelo seco (${soilMoisturePct}%)`);
-  if (windyDay) signals.push('Viento fuerte en la semana');
-  if (drySeason) signals.push(`Temporada ${diffPct}% bajo lo normal`);
-  if (!signals.length) signals.push('Sin alertas destacadas en los próximos días');
+  if (coldDays > 0) signals.push(`Posible helada (0 °C o menos): ${coldDays} día(s)`);
+  else if (clearColdNight) signals.push('Madrugada despejada y fría');
+  if (wetNext3) signals.push(`Lluvia probable en 1–3 días (${Math.round(maxProb3)}%)`);
+  if (drySoil) signals.push(`Tierra seca hoy (${soilMoisturePct}%)`);
+  if (windyDay) signals.push('Viento fuerte esta semana');
+  if (drySeason) signals.push(`Temporada seca (${diffPct}% menos lluvia)`);
+  if (!signals.length) signals.push('Semana sin alertas importantes');
 
   // Recomendaciones variadas y cortas según actividad
   const activities = {
     preparacion: (() => {
-      if (drySoil && !wetNext3) return 'El suelo está seco y no se esperan lluvias próximas en 3 días. Conviene esperar mayor humedad antes de remover o arriesgar labores que dependan de agua.';
-      if (wetNext3 && !heavyWeek) return 'Vienen lluvias moderadas entre hoy y pasado mañana; es buen momento para observar cuánta humedad retiene el terreno antes de trabajarlo.';
-      if (heavyWeek) return 'Se prevén lluvias frecuentes esta semana; evita trabajar suelos muy pesados para no compactarlos y revisa bordes de escorrentía.';
-      return 'Las condiciones de humedad y cielo lucen estables para planificar limpieza o preparación de terreno.';
+      if (drySoil && !wetNext3) return `La tierra está seca (${soilMoisturePct}%) y no vienen lluvias en los próximos 3 días. Conviene esperar mejor humedad antes de trabajar suelos que necesiten agua.`;
+      if (wetNext3 && !heavyWeek) return 'Vienen lluvias moderadas entre hoy y pasado mañana; aprovecha para ver cuánta humedad guarda la tierra antes de preparar o remover.';
+      if (heavyWeek) return 'Se esperan lluvias seguidas esta semana; evita remover tierra muy pesada para no apelmazarla y revisa salidas de agua.';
+      return 'La humedad de la tierra y los próximos días están parejos para organizar limpieza o preparación de terreno.';
     })(),
 
     crecimiento: (() => {
-      if (coldDays > 0) return `Posible descenso a ${minT7.toFixed(1)} °C en la semana${clearColdNight ? ' con cielo despejado de noche' : ''}. Vigila las zonas más bajas donde se acumula aire frío.`;
-      if (heavyWeek) return 'Se espera lluvia abundante esta semana; revisa surcos y acequias para evitar empozamientos prolongados.';
-      if (histDry || drySeason) return `La campaña viene algo seca${histDry ? ' y años parecidos mostraron pausas secas largas' : ''}. Cuida la humedad existente y prioriza cobertura del suelo.`;
-      return 'Sin heladas ni déficit fuerte previsto esta semana; sigue vigilando las lluvias de los días siguientes.';
+      if (coldDays > 0) return `Puede bajar a ${minT7.toFixed(1)} °C en la semana${clearColdNight ? ' con cielo despejado de noche' : ''}. Cuida las partes bajas donde más cae la helada.`;
+      if (heavyWeek) return 'Viene buena cantidad de lluvia esta semana; limpia surcos y acequias para que no se empoce el agua.';
+      if (histDry || drySeason) return `La temporada viene algo seca${histDry ? ' y en años parecidos hubo varios días seguidos sin lluvia' : ''}. Cuida la humedad que queda en la tierra.`;
+      return 'Sin heladas fuertes ni falta grave de lluvia esta semana; sigue atento al clima de los días siguientes.';
     })(),
 
     cosecha: (() => {
-      if (wetNext3) return `Hay probabilidad de lluvia en los próximos 1–3 días (${Math.round(rain3Sum)} mm aprox.). Si vas a secar o recoger al aire libre, protege el material bajo techo.`;
-      if (windyDay) return 'Se esperan ráfagas de viento en la semana; asegura cubiertas, mantas y techos ligeros.';
-      return 'Los próximos días se muestran favorables y con baja probabilidad de lluvia fuerte para avanzar con secado o traslado.';
+      if (wetNext3) return `Hay buena probabilidad de lluvia entre hoy y pasado mañana (${Math.round(rain3Sum)} mm). Si vas a secar o guardar algo al aire libre, ten lista cobertura o techo.`;
+      if (windyDay) return 'Habrá rachas de viento fuerte en la semana; asegura toldos, mantas y techos livianos.';
+      return 'Los próximos días se ven favorables y con poca probabilidad de lluvia para secar, recoger o trasladar.';
     })(),
 
     animales: (() => {
-      if (coldDays > 0) return `Noches con temperaturas bajo 0 °C (hasta ${minT7.toFixed(1)} °C). Resguarda crías y animales jóvenes en cobertizos durante la madrugada y revisa bebederos.`;
-      if (drySoil || drySeason) return 'La poca humedad reciente reduce el rebrote natural; planifica reservas de forraje y puntos de agua para los próximos días.';
-      if (heavyWeek) return 'Lluvias seguidas en puerta; mantén secos los corrales y evita zonas con lodo o empozamiento.';
-      return 'Semana sin frío extremo previsto; aprovecha los días estables para revisar cercos, bebederos y reservas.';
+      if (coldDays > 0) return `Noches bajo 0 °C (hasta ${minT7.toFixed(1)} °C). Protege crías y animales pequeños en cobertizos de madrugada y revisa que no se congele el agua.`;
+      if (drySoil || drySeason) return 'Por la poca humedad reciente crece menos pasto verde; organiza reservas de heno/forraje y agua para los próximos días.';
+      if (heavyWeek) return 'Se esperan lluvias continuas; mantén secos los dormideros y evita zonas con barro acumulado.';
+      return 'Semana sin frío extremo previsto; buen momento para revisar bebederos, cercos y reservas de alimento.';
     })(),
 
     general: (() => {
-      if (coldDays > 0) return `Abrígate y protege tuberías, agua y animales ante posibles noches bajo 0 °C (mínima de ${minT7.toFixed(1)} °C).`;
-      if (heavyWeek) return 'Organiza traslados y trabajos al aire libre considerando lluvias frecuentes en la semana y caminos húmedos.';
-      return 'Consulta primero el pronóstico de hoy a pasado mañana (mayor certeza) y usa los años anteriores solo como referencia general.';
+      if (coldDays > 0) return `Abrígate bien de madrugada y protege agua, cañerías y animales por posibles heladas de hasta ${minT7.toFixed(1)} °C.`;
+      if (heavyWeek) return 'Ten cuidado en caminos y acequias por las lluvias seguidas previstas esta semana.';
+      return 'Mira primero el pronóstico de hoy a pasado mañana (es lo más seguro) y usa los años pasados como referencia general.';
     })()
   };
 

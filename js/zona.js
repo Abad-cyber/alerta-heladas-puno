@@ -30,14 +30,12 @@ export async function renderZona(block, twins, cut, hayUtilidad, ring) {
 
   const cards = [{ hoy: true }, ...twins];
   el.innerHTML =
-    `<p class="note">${hayUtilidad ? 'Así siguió la lluvia de los 2 meses siguientes en las 3 campañas más parecidas.'
-      : 'Así siguió la lluvia de los 2 meses siguientes en las campañas más parecidas.'}
-     Colores = lluvia satelital CHIRPS sobre imagen satelital real. Línea blanca = límite de ${block.n}.</p>
+    `<p class="note">Así siguió la lluvia en los 2 meses siguientes en los 3 años más parecidos a este. Colores sobre el mapa de tu zona (línea blanca = ${block.n}).</p>
      <div class="zw">${cards.map((t, i) => `<figure class="zv"><div class="zm" id="zm${i}"></div>
-       <figcaption>${t.hoy ? '<b>Hoy</b><br><span id="zs0">Buscando imagen NASA…</span>' : `<b>${t.year}–${String(t.year + 1).slice(-2)}</b><br><span id="zs${i}"></span>`}
-       ${!t.hoy && t.year >= 2000 ? `<br><button type="button" class="zbtn" data-i="${i}">Ver imagen NASA de enero</button>` : ''}</figcaption></figure>`).join('')}</div>
+       <figcaption>${t.hoy ? '<b>Hoy</b><br><span id="zs0">Buscando foto satelital…</span>' : `<b>${t.year}–${String(t.year + 1).slice(-2)}</b><br><span id="zs${i}"></span>`}
+       ${!t.hoy && t.year >= 2000 ? `<br><button type="button" class="zbtn" data-i="${i}">Ver foto satelital de enero</button>` : ''}</figcaption></figure>`).join('')}</div>
      <p class="zl">${NAM.map((n, i) => `<span><i style="background:${COL[i]}"></i>${n}</span>`).join('')}</p>
-     <p class="note">Las imágenes NASA existen desde el año 2000 aprox. (antes solo se muestra la lluvia CHIRPS). En temporada de lluvias las nubes pueden tapar el suelo.</p>`;
+     <p class="note">Las fotos satelitales están disponibles desde el año 2000; en época de lluvias las nubes pueden cubrir el suelo.</p>`;
 
   cards.forEach((t, i) => {
     const m = L.map('zm' + i, { zoomControl: false, attributionControl: false, scrollWheelZoom: false }).fitBounds(bounds);
@@ -45,8 +43,8 @@ export async function renderZona(block, twins, cut, hayUtilidad, ring) {
     L.tileLayer(ESRI, { maxZoom: 14 }).addTo(m);
     if (t.hoy) nasaTpl(hoy, 6).then(r => {
       const c = document.getElementById('zs0');
-      if (r) { L.tileLayer(r.url, { maxNativeZoom: 9, maxZoom: 12, opacity: 0.9 }).addTo(m); if (c) c.textContent = 'NASA ' + r.date; }
-      else if (c) c.textContent = 'Imagen NASA no disponible ahora';
+      if (r) { L.tileLayer(r.url, { maxNativeZoom: 9, maxZoom: 12, opacity: 0.9 }).addTo(m); if (c) c.textContent = 'Foto satelital · ' + r.date; }
+      else if (c) c.textContent = 'Foto satelital no disponible ahora';
     });
     if (ring) L.polygon(ring, { color: '#fff', weight: 2, fill: false }).addTo(m);
     if (t.hoy) return;
@@ -65,14 +63,14 @@ export async function renderZona(block, twins, cut, hayUtilidad, ring) {
       let nasa = null;
       btn.onclick = async () => {
         if (!nasa && !btn.dataset.fail) {
-          btn.textContent = 'Buscando imagen…';
+          btn.textContent = 'Buscando foto…';
           const r = await nasaTpl(`${t.year + 1}-01-20`, 5);
-          if (!r) { btn.dataset.fail = 1; btn.textContent = 'Sin imagen NASA de esa fecha'; return; }
+          if (!r) { btn.dataset.fail = 1; btn.textContent = 'Sin foto satelital de esa fecha'; return; }
           nasa = L.tileLayer(r.url, { maxNativeZoom: 9, maxZoom: 12 }); btn.dataset.url = r.date;
-          nasa.addTo(m); m.removeLayer(grp); btn.textContent = 'Volver a la lluvia (' + r.date + ')'; return;
+          nasa.addTo(m); m.removeLayer(grp); btn.textContent = 'Volver a lluvia (' + r.date + ')'; return;
         }
         if (btn.dataset.fail) return;
-        if (nasa) { m.removeLayer(nasa); nasa = null; m.addLayer(grp); btn.textContent = 'Ver imagen NASA de enero'; return; }
+        if (nasa) { m.removeLayer(nasa); nasa = null; m.addLayer(grp); btn.textContent = 'Ver foto satelital de enero'; return; }
       };
     }
   });
