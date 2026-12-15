@@ -10,6 +10,18 @@ const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 const POINT_CACHE = new Map();
 const FC_CACHE    = new Map();
 
+async function fetchJsonWithTimeout(url, timeoutMs = 8000) {
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  try {
+    const r = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return await r.json();
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 function fmtDate(d) {
   return d.toISOString().slice(0, 10);
 }
@@ -119,24 +131,23 @@ export async function consultarPronostico7d(lat, lon) {
   const key = `${lat.toFixed(2)}_${lon.toFixed(2)}`;
   if (FC_CACHE.has(key)) return FC_CACHE.get(key);
 
-  const rFc = await fetch(buildForecastUrl(lat, lon, 2));
-  if (!rFc.ok) throw new Error(`Open-Meteo Forecast HTTP ${rFc.status}`);
-  const jFc = await rFc.json();
+  const jFc = await fetchJsonWithTimeout(buildForecastUrl(lat, lon, 14), 8000);
   const parsed = parseForecastJson(jFc);
   const res = {
     forecast7: parsed.forecast7,
     todayWeather: parsed.todayWeather,
     soilMoisturePct: parsed.soilMoisturePct,
-    latestDate: parsed.latestDate
+    latestDate: parsed.latestDate,
+    rawJson: jFc
   };
   FC_CACHE.set(key, res);
   return res;
 }
 
 /**
- * Descarga historia 1981-hoy + pronóstico 7 días para un punto (lat, lon) exacto.
+ * Descarga historia 1981-hoy (solo lluvia diaria para máxima velocidad) + pronóstico 7 días.
  */
-export async function consultarPuntoExacto(lat, lon, label = '') {
+export async function consultarPuntoExacto(lat, lon, label = '', preFc = null) {
   const key = `${lat.toFixed(2)}_${lon.toFixed(2)}`;
   if (POINT_CACHE.has(key)) return POINT_CACHE.get(key);
 
@@ -148,19 +159,19 @@ export async function consultarPuntoExacto(lat, lon, label = '') {
     longitude:  lon.toFixed(4),
     start_date: '1981-09-01',
     end_date:   fmtDate(endArch),
-    daily:      'precipitation_sum,temperature_2m_min,temperature_2m_max,soil_moisture_0_to_7cm_mean',
+    daily:      'precipitation_sum',
     timezone:   'America/Lima'
   });
 
-  const [rArch, rFc] = await Promise.all([
-    fetch(`${ARCHIVE_URL}?${archParams}`),
-    fetch(buildForecastUrl(lat, lon, 14))
+  const fcPromise = (preFc && preFc.rawJson)
+    ? Promise.resolve(preFc.rawJson)
+    : fetchJsonWithTimeout(buildForecastUrl(lat, lon, 14), 8000);
+
+  const [jArch, jFc] = await Promise.all([
+    fetchJsonWithTimeout(`${ARCHIVE_URL}?${archParams}`, 8500),
+    fcPromise
   ]);
 
-  if (!rArch.ok) throw new Error(`Open-Meteo Archive HTTP ${rArch.status}`);
-  if (!rFc.ok)   throw new Error(`Open-Meteo Forecast HTTP ${rFc.status}`);
-
-  const [jArch, jFc] = await Promise.all([rArch.json(), rFc.json()]);
   const da = jArch.daily;
   const df = jFc.daily;
   const fcParsed = parseForecastJson(jFc);
@@ -170,12 +181,7 @@ export async function consultarPuntoExacto(lat, lon, label = '') {
   for (let i = 0; i < da.time.length; i++) {
     const rain = da.precipitation_sum[i];
     if (rain == null) continue;
-    dailyMap.set(da.time[i], {
-      rain,
-      tmin: da.temperature_2m_min[i],
-      tmax: da.temperature_2m_max[i],
-      sm:   da.soil_moisture_0_to_7cm_mean ? da.soil_moisture_0_to_7cm_mean[i] : null
-    });
+    dailyMap.set(da.time[i], { rain });
   }
   for (let i = 0; i < df.time.length; i++) {
     const iso = df.time[i];
@@ -183,12 +189,7 @@ export async function consultarPuntoExacto(lat, lon, label = '') {
     const rain = df.precipitation_sum[i];
     if (rain == null) continue;
     if (!dailyMap.has(iso)) {
-      dailyMap.set(iso, {
-        rain,
-        tmin: df.temperature_2m_min[i],
-        tmax: df.temperature_2m_max[i],
-        sm:   smByDay.get(iso) ?? null
-      });
+      dailyMap.set(iso, { rain });
     }
   }
 

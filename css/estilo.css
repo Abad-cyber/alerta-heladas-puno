@@ -108,6 +108,8 @@ button.ui-btn.primary:hover {
 
 .wrap {
   position: relative;
+  z-index: 1;
+  isolation: isolate;
   border: 1px solid var(--line);
   border-radius: 12px;
   overflow: hidden;

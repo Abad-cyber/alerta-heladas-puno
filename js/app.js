@@ -42,6 +42,7 @@ let curDistrictFc = null;
 let curSynthesis = null;
 let offlineMode  = false;
 let hasSelection = false;
+let activeReqId  = 0;
 
 let lMap          = null;
 let lLayers       = [];
@@ -633,8 +634,12 @@ function evaluateActive() {
   }).join('');
 
   // Sección "Tu zona en detalle"
-  const zonaBlock = dataObj.isPointMode ? refBlock : dataObj;
-  renderZona(zonaBlock, analogs.slice(0, 3), curCut, allPass, (lLayers[zonaBlock.id] && lLayers[zonaBlock.id].getLatLngs) ? lLayers[zonaBlock.id].getLatLngs() : null);
+  try {
+    const zonaBlock = dataObj.isPointMode ? refBlock : dataObj;
+    renderZona(zonaBlock, analogs.slice(0, 3), curCut, allPass, (lLayers[zonaBlock.id] && lLayers[zonaBlock.id].getLatLngs) ? lLayers[zonaBlock.id].getLatLngs() : null);
+  } catch (err) {
+    console.warn('renderZona omitido:', err);
+  }
 
   // Acordeón detallado opcional
   const twinsRain = analogs.slice(0, 3).map(a => ({ year: a.year, rain: dataObj.rain_rep[a.yrIdx] }));
@@ -667,7 +672,9 @@ function evaluateActive() {
    ═══════════════════════════════════════════════════════════════ */
 
 async function selectDistrict(id) {
+  const reqId = ++activeReqId;
   sourceMode = 'dist';
+  curPointData = null;
   hasSelection = true;
   curDist = id;
   $('sd').value = id;
@@ -684,18 +691,21 @@ async function selectDistrict(id) {
     loadDistrictBlock(id),
     consultarPronostico7d(d.lat, d.lon).catch(() => null)
   ]);
+  if (reqId !== activeReqId) return;
 
   if (offlineMode && id !== block.id) {
     curDist = block.id;
   }
   curDistrictFc = fcRes;
   saveLastPlace({ type: 'dist', id: curDist, label: d.n });
-  setStatus('', '');
+  setStatus(fcRes ? 'ready' : '', fcRes ? `Pronóstico en vivo y referencia histórica listos para ${d.n}.` : '');
   evaluateActive();
 }
 
 async function selectExactPoint(lat, lon, label = '') {
-  sourceMode = 'point';
+  const reqId = ++activeReqId;
+  sourceMode = 'dist';
+  curPointData = null;
   hasSelection = true;
   const nearId = nearestDistrictId(lat, lon);
   curDist = nearId;
@@ -708,20 +718,36 @@ async function selectExactPoint(lat, lon, label = '') {
   if (lMap) lMap.panTo([lat, lon]);
   paintMap();
 
-  setStatus('loading', 'Consultando pronóstico de 7 días, suelo hoy y 45 años de historia para esta zona…');
-  try {
-    const [pt] = await Promise.all([
-      consultarPuntoExacto(lat, lon, showLabel),
-      loadDistrictBlock(nearId)
-    ]);
-    curPointData = pt;
-    saveLastPlace({ type: 'point', lat: pt.lat, lon: pt.lon, label: pt.n });
-    setStatus('ready', `Datos actualizados hasta ${pt.latestDate}.`);
-    evaluateActive();
-  } catch (err) {
-    setStatus('err', `Sin conexión para consultar este punto exacto (${err.message}). Mostrando referencia del distrito cercano ${G.dist[nearId].n}.`);
-    await selectDistrict(nearId);
+  setStatus('loading', 'Consultando pronóstico de 7 días y suelo para esta ubicación…');
+  const [fcRes] = await Promise.all([
+    consultarPronostico7d(lat, lon).catch(() => null),
+    loadDistrictBlock(nearId)
+  ]);
+  if (reqId !== activeReqId) return;
+
+  // Mostrar de inmediato (< 1s): pronóstico 7d exacto + historial zonal (~5 km)
+  curDistrictFc = fcRes;
+  saveLastPlace({ type: 'point', lat: +lat.toFixed(4), lon: +lon.toFixed(4), label: showLabel });
+  evaluateActive();
+
+  if (fcRes) {
+    setStatus('ready', `Pronóstico en vivo listo (${fcRes.latestDate}) · referencia histórica zonal (~5 km).`);
+  } else {
+    setStatus('err', `Sin respuesta del pronóstico en vivo; mostrando referencia histórica de ${G.dist[nearId].n}.`);
   }
+
+  // En segundo plano (no bloquea la pantalla): intentar serie ERA5 1981-hoy específica de la coordenada
+  consultarPuntoExacto(lat, lon, showLabel, fcRes)
+    .then(pt => {
+      if (reqId !== activeReqId) return;
+      curPointData = pt;
+      sourceMode = 'point';
+      setStatus('ready', `Pronóstico e historial propio (1981–${pt.latestDate}) listos.`);
+      evaluateActive();
+    })
+    .catch(() => {
+      // Silencioso si Archive supera 8.5s o devuelve 429: ya se muestra pronóstico exacto + CHIRPS ~5 km
+    });
 }
 
 function useGpsLocation() {

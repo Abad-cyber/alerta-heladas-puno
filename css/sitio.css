@@ -38,7 +38,7 @@ body.site{
 .cont{max-width:1120px;margin:0 auto;padding:0 24px}
 
 .topnav{
-  position:sticky;top:0;z-index:60;
+  position:sticky;top:0;z-index:1200;
   background:var(--bg);
   border-bottom:1px solid var(--line);
 }
