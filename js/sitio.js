@@ -1,7 +1,6 @@
 const P = [
   ['index.html', 'Inicio'],
   ['explorar.html', 'Explorar'],
-  ['comparar.html', 'Comparar'],
   ['simulador.html', 'Simulador']
 ];
 const cur = location.pathname.split('/').pop() || 'index.html';
