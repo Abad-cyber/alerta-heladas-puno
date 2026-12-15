@@ -13,7 +13,7 @@
 <body class="site">
   <header class="pagehead">
     <div class="cont">
-      <h1>Explora tu distrito o parcela exacta</h1>
+      <h1>Explora tu distrito o punto exacto</h1>
       <p>Toca un distrito o activa <b>«📍 Tocar punto exacto»</b> sobre el mapa satelital para consultar tu zona con 45 años de lluvias reales, humedad del suelo y heladas meteorológicas (≤ 0 °C) a 7 días.</p>
       <p>
         <button type="button" class="printbtn" onclick="window.print()">🖨️ Guardar ficha en PDF</button>
@@ -50,7 +50,7 @@
     </section>
 
     <section class="pan" id="kpi">
-      <h2>2. Resumen rápido de tu parcela</h2>
+      <h2>2. Resumen rápido de tu zona</h2>
       <div class="kpi-grid" id="kpi-grid"></div>
       <div id="fc7-wrap" style="display:none">
         <h3>Pronóstico próximos 7 días en este punto exacto</h3>
@@ -120,7 +120,7 @@
         <span style="--c:#3d342c">Distritos (109)</span>
         <span style="--c:var(--tq)">Lago Titicaca</span>
       </div>
-      <p class="note">Toca un distrito o activa <b>«📍 Tocar punto exacto»</b> y haz clic sobre tu comunidad o parcela para consultar ese punto específico vía API.</p>
+      <p class="note">Toca un distrito o activa <b>«📍 Tocar punto exacto»</b> y haz clic sobre cualquier lugar del mapa para consultar ese punto específico vía API.</p>
     </section>
 
     <section class="pan" id="chrt">
@@ -149,33 +149,10 @@
     <section class="pan" id="zona-sec">
       <h2>Tu zona en detalle</h2>
       <div id="zona"></div>
-      <h3 class="hh">Distritos hermanos</h3>
-      <div id="herm"></div>
     </section>
-
-    <details class="pan" id="tech">
-      <summary>Para técnicos e investigadores (métricas, VP-Tree / MVP-Tree / BKT / HNSW y datos)</summary>
-      <div id="tech-rules-detail" class="note" style="margin-bottom:10px"></div>
-      <div class="met">
-        <div><b id="mb">–</b><span>vectores administrados</span></div>
-        <div><b id="mv">–</b><span>distancias, VP-Tree</span></div>
-        <div><b id="mt">–</b><span>ms en navegador</span></div>
-      </div>
-      <p class="note" id="tech-info"></p>
-      <div id="tech-val"></div>
-
-      <div class="chips">
-        <button type="button" id="btn-bench">Medir VP-Tree, MVP-Tree, BKT y HNSW aquí</button>
-        <button type="button" id="btn-dl" class="sec">Descargar datos (JSON)</button>
-      </div>
-      <div id="bo" style="margin-top:10px"></div>
-
-      <h3>Control de calidad: datos preliminares vs. finales en Puno (2026)</h3>
-      <div id="prelim-info" class="note">Cargando…</div>
-    </details>
   </main>
 
   <script src="js/sitio.js?v=6"></script>
-  <script type="module" src="js/app.js?v=16"></script>
+  <script type="module" src="js/app.js?v=17"></script>
 </body>
 </html>

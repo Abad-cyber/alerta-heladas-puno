@@ -1,20 +1,16 @@
 /**
  * app.js — Lógica principal de «Campañas Gemelas Puno»
- * Soporta dos fuentes con el mismo motor VP-Tree / MVP-Tree / BKT / HNSW en el navegador:
+ * Soporta dos fuentes con el mismo motor VP-Tree en el navegador:
  *   1. Bloques int8 precalculados por distrito (CHIRPS v3.0, 109 distritos) + fallback offline
  *   2. Consulta puntual exacta (lat, lon) en vivo vía Open-Meteo Archive (ERA5-Land 1981–hoy) + Forecast 7 días
  */
 
-import { build, knn, dist, resetCounter, getCounter } from './vptree.js';
-import { build as buildMvpt, knn as knnMvpt }           from './mvpt.js';
-import { build as buildBkt, range as rangeBkt, toTercile, hamming, resetBktCounter, getBktCounter } from './bkt.js';
-import { hnsw }                                       from './hnsw.js';
+import { build, knn, resetCounter, getCounter }       from './vptree.js';
 import { G }                                          from './mapa.js';
 import { dekLabel, renderDecadalChart, renderProbBars } from './graficos.js';
 import { OFFLINE_BLOCK }                              from './offline_sample.js';
 import { renderZona }                                 from './zona.js';
 import { nasaTpl }                                    from './nasa.js';
-import { renderHermanos }                             from './huellas.js';
 import { consultarPuntoExacto }                       from './punto_api.js';
 
 /* ═══════════════════════════════════════════════════════════════
@@ -48,8 +44,6 @@ function friendlyEnso(roni) {
 const $ = id => document.getElementById(id);
 
 let UTIL_DATA    = null;
-let PRELIM_DATA  = null;
-let BENCH_DATA   = null;
 let VAL_DATA     = null;
 let REG_DATA     = null;
 let curDist      = 0;
@@ -612,28 +606,6 @@ function renderHonesto(blockForReg, isCurrentCamp) {
   }
 }
 
-function renderValidacion() {
-  const box = $('tech-val');
-  if (!box || !VAL_DATA) return;
-  const m = VAL_DATA.metricas, cw = VAL_DATA.control_walk_forward, rs = VAL_DATA.racha_seca_3dec;
-  const rows = [
-    ['Control con todos los años (optimista)', cw.control_en_muestra.rpss],
-    ['Control walk-forward (honesto)', cw.control_walk_forward.rpss],
-    ['Euclidiana (actual)', m.euc.rpss],
-    ['Correlación', m.correlacion.rpss],
-    ['Mahalanobis', m.mahalanobis.rpss],
-    ['Con peso reciente', m.recencia.rpss],
-    ['Euclidiana + RONI', m['euc+RONI'].rpss],
-    ['Persistencia', m.persistencia.rpss],
-    ['Solo RONI', m['solo-RONI'].rpss],
-    ['Mezcla 25 % años parecidos + 75 % habitual (publicada)', m['analogos25+clim75'].rpss]
-  ];
-  const rel = VAL_DATA.confiabilidad_lluvia_baja.analogos_crudo.map(r => `${Math.round(r[0] * 100)}% → ${Math.round(r[1] * 100)}%`).join(' · ');
-  box.innerHTML = `<h3 style="margin:14px 0 6px">Validación honesta (cortes 9–21, 109 distritos, 45 campañas)</h3>
-    <table class="t"><tr><th>Método</th><th>RPSS vs climatología</th></tr>${rows.map(r => `<tr><td>${r[0]}</td><td><code>${fmtS(r[1])}</code></td></tr>`).join('')}</table>
-    <p class="note">RPSS &gt; 0 = mejor que decir siempre «lo habitual». Ningún método supera a la climatología; la mezcla publicada nunca es peor. Probabilidad de lluvia baja, pronosticada → observada: ${rel}. Racha seca ≥ 3 décadas: BSS ${fmtS(rs.brier_skill)}.</p>`;
-}
-
 function evaluateActive() {
   const dataObj = activeDataObj();
   const refBlock = BLOCK_CACHE[curDist] || OFFLINE_BLOCK;
@@ -783,25 +755,11 @@ function evaluateActive() {
 
   if (!dataObj.isPointMode) {
     renderZona(dataObj, analogs.slice(0, 3), curCut, allPass, (lLayers[dataObj.id] && lLayers[dataObj.id].getLatLngs) ? lLayers[dataObj.id].getLatLngs() : null);
-    renderHermanos(dataObj, isCurrentCamp ? 2026 : curYear, curCut, { select: selectDistrict, layers: lLayers, map: lMap, dist: G.dist });
   } else {
     renderZona(refBlock, analogs.slice(0, 3), curCut, allPass, (lLayers[refBlock.id] && lLayers[refBlock.id].getLatLngs) ? lLayers[refBlock.id].getLatLngs() : null);
-    renderHermanos(refBlock, isCurrentCamp ? 2026 : curYear, curCut, { select: selectDistrict, layers: lLayers, map: lMap, dist: G.dist });
   }
 
   $('base-note').textContent = `En un año cualquiera en ${dataObj.n}, lo habitual para los próximos 2 meses es: ${Math.round(baseRate[0]*100)}% menos lluvia · ${Math.round(baseRate[1]*100)}% normal · ${Math.round(baseRate[2]*100)}% más lluvia.`;
-
-  const roni26 = dataObj.roni_2026 ?? refBlock.roni_2026 ?? '–';
-  $('tech-rules-detail').innerHTML =
-    `<b>Métricas de control:</b> corte = <code>${curCut}D</code> | <code>RPSS = ${rpssVal >= 0 ? '+' : ''}${rpssVal.toFixed(3)}</code> | ` +
-    `<code>d₅ = ${d5Mean.toFixed(2)}</code> (umbral P90 = <code>${d5Thr.toFixed(2)}</code>) | ` +
-    `RONI (SON 2026) = <code>+${roni26}</code>.`;
-  $('mb').textContent = idxObj.X.length.toLocaleString('es');
-  $('mv').textContent = cnt.toLocaleString('es');
-  $('mt').textContent = ms.toFixed(2);
-  $('tech-info').textContent = dataObj.isPointMode
-    ? `Consulta puntual vía API Open-Meteo (${dataObj.n}, ${dataObj.years.length} campañas anuales completas indexadas en VP-Tree en ${ms.toFixed(2)} ms; ${cnt} distancias calculadas).`
-    : `Bloque int8 de ${dataObj.n} (${dataObj.n_celdas_distrito} celdas en el distrito, ${dataObj.n_vecinos_esp} vecinas <=25 km). El VP-Tree evitó ${Math.round(100 * (1 - cnt / Math.max(1, idxObj.X.length)))}% de comparaciones exactas.`;
 
   document.querySelectorAll('#cases button').forEach(b => b.classList.toggle('on', +b.dataset.yr === curYear));
   $('sy').value = curYear;
@@ -820,90 +778,7 @@ function evaluateActive() {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   5. BENCHMARK EN NAVEGADOR (VP-TREE, MVP-TREE, BKT, HNSW)
-   ═══════════════════════════════════════════════════════════════ */
-
-function runBrowserBench() {
-  const dataObj = activeDataObj();
-  const idxObj = buildCutVectors(dataObj, curCut, -1);
-  const { X, tree } = idxObj;
-  const n = X.length;
-  const k = Math.min(10, n);
-  const qCount = Math.min(60, n);
-  const Q = Array.from({ length: qCount }, (_, i) => X[Math.floor(rng(i + 19)() * n)]);
-
-  const brute = q => {
-    const H = [];
-    for (let i = 0; i < n; i++) {
-      const d = dist(q, X[i]);
-      if (H.length < k || d < H[H.length - 1][0]) {
-        H.push([d, i]);
-        H.sort((a, b) => a[0] - b[0]);
-        if (H.length > k) H.pop();
-      }
-    }
-    return H;
-  };
-
-  const measure = fn => {
-    resetCounter();
-    const t = performance.now();
-    const out = Q.map(fn);
-    return [(performance.now() - t) / Q.length, getCounter() / Q.length, out];
-  };
-
-  const b = measure(brute);
-  const v = measure(q => knn(tree, X, q, k));
-
-  const t0 = performance.now();
-  const hn = hnsw(X, 12, 64);
-  const hb = performance.now() - t0;
-  const h = measure(q => hn.search(q, k, 40));
-
-  const mv = buildMvpt(X.map((_, i) => i), X, rng(7));
-  const m = measure(q => knnMvpt(mv, X, q, k));
-  const mvOk = m[2].every((res, j) => res.every((e, i) => Math.abs(e[0] - b[2][j][i][0]) < 1e-9));
-
-  const S = X.map(toTercile), bk = buildBkt(S.map((_, i) => i), S);
-  const QS = Q.map(q => toTercile(q)), R = 1;
-  resetBktCounter();
-  const tb = performance.now();
-  const bo = QS.map(q => rangeBkt(bk, S, q, R));
-  const bms = (performance.now() - tb) / QS.length, bd = getBktCounter() / QS.length;
-  const bOk = QS.every((q, j) => bo[j].length === S.filter(x => hamming(q, x) <= R).length);
-
-  const rec = h[2].reduce((s, res, j) =>
-    s + res.filter(e => b[2][j].some(f => f[1] === e[1])).length, 0
-  ) / Math.max(1, Q.length * k);
-
-  let html = `<table>
-    <thead><tr><th>Método (en ${curCut}D, N=${n})</th><th>ms/consulta</th><th>distancias</th><th>recall@${k}</th><th>construcción</th></tr></thead>
-    <tbody>
-      <tr><td>Fuerza bruta</td><td>${b[0].toFixed(3)}</td><td>${Math.round(b[1]).toLocaleString('es')}</td><td>100.0%</td><td>–</td></tr>
-      <tr><td>VP-Tree propio</td><td>${v[0].toFixed(3)}</td><td>${Math.round(v[1]).toLocaleString('es')}</td><td>100.0%</td><td>rápido</td></tr>
-      <tr><td>MVP-Tree propio (2 pivotes)</td><td>${m[0].toFixed(3)}</td><td>${Math.round(m[1]).toLocaleString('es')}</td><td>${mvOk ? '100.0%' : 'revisar'}</td><td>rápido</td></tr>
-      <tr><td>HNSW propio (ef=40)</td><td>${h[0].toFixed(3)}</td><td>${Math.round(h[1]).toLocaleString('es')}</td><td>${(rec * 100).toFixed(1)}%</td><td>${Math.round(hb)} ms</td></tr>
-    </tbody>
-  </table>`;
-
-  html += `<p class="note" style="margin:8px 0 3px"><b>BKT sobre cadenas Baja/Normal/Alta</b> (distancia Hamming, rango ≤ ${R} década). Distancias: <b>${Math.round(bd)}</b> de ${n.toLocaleString('es')} (${(100 * bd / Math.max(1, n)).toFixed(1)}%) · ${bms.toFixed(3)} ms · ${bOk ? 'idéntico a fuerza bruta' : 'revisar'}.</p>`;
-
-  if (BENCH_DATA && BENCH_DATA.experimentos) {
-    html += `<h3>Benchmark real Python (Puno 3D→18D y Escala Andes 1,000,000 vectores)</h3>`;
-    html += BENCH_DATA.experimentos.map(exp => `
-      <p class="note" style="margin:6px 0 3px"><b>${exp.nombre}</b> (N=${exp.n.toLocaleString('es')}, ${exp.dim}D)</p>
-      <table><thead><tr><th>Método</th><th>ms</th><th>QPS</th><th>Recall@10</th><th>Distancias</th></tr></thead>
-      <tbody>${exp.resultados.map(r => `<tr>
-        <td>${r.metodo}</td><td>${r.ms_consulta}</td><td>${r.qps}</td><td>${(r.recall_at_10 * 100).toFixed(1)}%</td>
-        <td>${r.distancias_por_consulta == null ? 'internas' : `${Math.round(r.distancias_por_consulta).toLocaleString('es')} (${r.pct_escaneado}%)`}</td>
-      </tr>`).join('')}</tbody></table>
-    `).join('');
-  }
-  $('bo').innerHTML = html;
-}
-
-/* ═══════════════════════════════════════════════════════════════
-   6. SELECCIÓN (DISTRITO / PUNTO EXACTO / GPS / CULTIVO) E INIT
+   5. SELECCIÓN (DISTRITO / PUNTO EXACTO / GPS) E INIT
    ═══════════════════════════════════════════════════════════════ */
 
 function setSourceMode(mode) {
@@ -921,7 +796,7 @@ function setSourceMode(mode) {
   } else {
     ps.style.display = 'block';
     ps.className = 'point-banner';
-    ps.innerHTML = '📍 <b>Modo punto exacto activo:</b> haz clic sobre tu comunidad o chacra en el mapa real/satelital (o presiona «📡 Usar mi GPS»).';
+    ps.innerHTML = '📍 <b>Modo punto exacto activo:</b> haz clic sobre cualquier lugar en el mapa real/satelital (o presiona «📡 Usar mi GPS»).';
   }
   paintMap();
 }
@@ -985,11 +860,11 @@ function useGpsLocation() {
     pos => {
       const { latitude, longitude } = pos.coords;
       if (lMap) lMap.setView([latitude, longitude], 12);
-      selectExactPoint(latitude, longitude, 'Mi parcela (GPS)');
+      selectExactPoint(latitude, longitude, 'Mi ubicación (GPS)');
     },
     err => {
       ps.className = 'point-banner err';
-      ps.textContent = `No se pudo leer tu GPS (${err.message}). Toca tu chacra directamente en el mapa.`;
+      ps.textContent = `No se pudo leer tu GPS (${err.message}). Toca un punto directamente en el mapa.`;
     },
     { enableHighAccuracy: true, timeout: 10000 }
   );
@@ -1022,22 +897,11 @@ async function init() {
     try { const r = await fetch(url); return r.ok ? await r.json() : null; }
     catch { return null; }
   };
-  [UTIL_DATA, PRELIM_DATA, BENCH_DATA, VAL_DATA, REG_DATA] = await Promise.all([
+  [UTIL_DATA, VAL_DATA, REG_DATA] = await Promise.all([
     safeFetch('data/utilidad_puno.json'),
-    safeFetch('data/prelim_vs_final.json'),
-    safeFetch('data/benchmark_campanas.json'),
     safeFetch('data/validacion_honesta.json'),
     safeFetch('data/registro_prospectivo_2026.json')
   ]);
-  renderValidacion();
-
-  if (PRELIM_DATA && PRELIM_DATA.comparacion_puno_2026) {
-    $('prelim-info').innerHTML = PRELIM_DATA.comparacion_puno_2026.map(x =>
-      `<code>${x.dek}</code>: MAE=${x.mae_mm} mm, sesgo=${x.bias_mm >= 0 ? '+' : ''}${x.bias_mm} mm, r=${x.corr}`
-    ).join(' · ');
-  } else {
-    $('prelim-info').textContent = 'Disponible al ejecutar con servidor local o GitHub Pages.';
-  }
 
   $('src-dist').onclick = () => selectDistrict(curDist);
   $('src-point').onclick = () => setSourceMode('point');
@@ -1076,19 +940,6 @@ async function init() {
   $('base-sat').onclick = () => setBasemap('sat');
   $('base-nasa').onclick = () => setBasemap('nasa');
   $('base-svg').onclick = () => setBasemap('svg');
-
-  $('btn-bench').onclick = () => {
-    $('bo').textContent = 'Midiendo VP-Tree, MVP-Tree, BKT y HNSW en tu navegador…';
-    setTimeout(runBrowserBench, 25);
-  };
-  $('btn-dl').onclick = () => {
-    const dObj = activeDataObj();
-    const blob = new Blob([JSON.stringify(dObj, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `campanas_gemelas_${dObj.n.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.json`;
-    a.click();
-  };
 
   const params = new URLSearchParams(location.search);
   const qd = parseInt(params.get('d'), 10);
