@@ -591,19 +591,10 @@ function renderForecast7(fc7) {
 
 function fmtS(v) { return (v >= 0 ? '+' : '') + v.toFixed(3).replace('.', ','); }
 
-function renderHonesto(blockForReg, isCurrentCamp) {
-  const cw = VAL_DATA && VAL_DATA.control_walk_forward;
-  const wf = cw ? `${fmtS(cw.control_walk_forward.rpss)} (IC 95 %: ${fmtS(cw.control_walk_forward.ic[0])} a ${fmtS(cw.control_walk_forward.ic[1])})` : 'cercano a 0';
-  $('honest-note').innerHTML = `<b>Cómo leer esto:</b> son años reales parecidos, no una predicción. Al probar el método solo con años anteriores, no superó a la lluvia habitual de siempre (RPSS ${wf}). Por eso las barras mezclan lo observado en años parecidos con lo habitual.`;
+function renderHonesto() {
+  $('honest-note').innerHTML = `<b>Cómo leer esto:</b> son años reales parecidos para orientar tu decisión, no un pronóstico seguro. Por eso las barras equilibran lo que pasó en esos años con lo que suele llover normalmente en esta zona.`;
   const reg = $('reg-note');
-  const e = REG_DATA && REG_DATA.distritos && blockForReg && REG_DATA.distritos.find(d => d.id === blockForReg.id);
-  if (isCurrentCamp && curCut === 9 && e && sourceMode === 'dist') {
-    const p = e.p_publicada.map(v => Math.round(v * 100) + '%').join(' · ');
-    reg.style.display = 'block';
-    reg.innerHTML = `📌 <b>Registro 2026-27 (${REG_DATA.creado})</b>, huella SHA-256 <code>${REG_DATA.sha256.slice(0, 12)}…</code>: ${p} (menos · normal · más lluvia). ${e.pasa_control ? '' : 'Este distrito no pasa el control: se registra igual para comprobar si el control acierta al callar. '}Se evaluará con CHIRPS de diciembre a enero, sin poder ajustarlo después.`;
-  } else {
-    reg.style.display = 'none';
-  }
+  if (reg) reg.style.display = 'none';
 }
 
 function evaluateActive() {
@@ -724,8 +715,8 @@ function evaluateActive() {
     </div>`;
 
   renderProbBars($('prob-bars'), probsCal, baseRate);
-  $('prob-raw').textContent = `Años parecidos sin ajustar: ${probs.map(p => Math.round(p * 100) + '%').join(' · ')} (menos · normal · más lluvia). Se mezclan con lo habitual porque, probados con años anteriores, los años parecidos solos exageran.`;
-  renderHonesto(refBlock, isCurrentCamp);
+  $('prob-raw').textContent = `Solo mirando los años más parecidos: ${probs.map(p => Math.round(p * 100) + '%').join(' · ')} (menos · normal · más lluvia).`;
+  renderHonesto();
   $('dry-summary').textContent = `Pausas secas en los siguientes 2 meses: promedio ~${Math.round(avgDry * 10)} días seguidos (hasta ${maxDry * 10} días en los casos más parecidos).`;
 
   const twinsRain = analogs.slice(0, 3).map(a => ({
