@@ -133,7 +133,7 @@ function getDistrictColor(id) {
 function districtTooltipText(id) {
   const g = G.dist[id];
   if (sourceMode === 'point') {
-    return `<b>${g.n}</b> · Toca aquí para consultar este punto exacto vía API`;
+    return `<b>${g.n}</b> · Toca aquí para ver el clima de este lugar exacto`;
   }
   let extra = '';
   if (UTIL_DATA && UTIL_DATA.distritos[id]) {
@@ -503,9 +503,9 @@ function renderKpiCards({ dataObj, queryRain, meanRain, curCutVal, allPass, prob
   if (dataObj.isPointMode && dataObj.soilMoisturePct != null) {
     const sm = dataObj.soilMoisturePct;
     soilVal = `${sm}%`;
-    if (sm < 18) { soilSub = 'Humedad superficial baja'; soilCls = 'alert'; }
-    else if (sm < 30) { soilSub = 'Humedad superficial media'; soilCls = 'warn'; }
-    else { soilSub = 'Buena reserva superficial'; soilCls = 'good'; }
+    if (sm < 18) { soilSub = 'Suelo seco hoy'; soilCls = 'alert'; }
+    else if (sm < 30) { soilSub = 'Suelo con algo de humedad'; soilCls = 'warn'; }
+    else { soilSub = 'Suelo con buena humedad'; soilCls = 'good'; }
   } else {
     const lastQ = queryRain[curCutVal - 1] ?? 0;
     const lastM = meanRain[curCutVal - 1] ?? 0;
@@ -514,19 +514,19 @@ function renderKpiCards({ dataObj, queryRain, meanRain, curCutVal, allPass, prob
     soilCls = lastQ < lastM * 0.6 ? 'warn' : 'good';
   }
 
-  let frostVal = 'Modo distrito', frostSub = 'Activa «📍 Tocar punto exacto» para ver °C mínimos', frostCls = '';
+  let frostVal = 'Modo distrito', frostSub = 'Toca «📍 Elegir un lugar exacto» para ver el frío de la semana', frostCls = '';
   if (dataObj.isPointMode && dataObj.forecast7 && dataObj.forecast7.length) {
     const minT = Math.min(...dataObj.forecast7.map(d => d.tmin));
     const coldDays = dataObj.forecast7.filter(d => d.tmin <= FROST_THR_C).length;
     frostVal = `${minT.toFixed(1)} °C`;
     if (coldDays > 0) {
-      frostSub = `Helada meteorológica: ${coldDays} día(s) ≤ ${FROST_THR_C}°C`;
+      frostSub = `Posible helada: ${coldDays} día(s) a 0 °C o menos`;
       frostCls = 'alert';
     } else if (minT <= FROST_THR_C + 2) {
       frostSub = 'Noches frías (cerca de 0 °C)';
       frostCls = 'warn';
     } else {
-      frostSub = 'Sin helada meteorológica (≤ 0 °C)';
+      frostSub = 'Sin riesgo de helada estos días';
       frostCls = 'good';
     }
   }
@@ -758,7 +758,7 @@ function evaluateActive() {
   const srcBadge = $('src');
   if (dataObj.isPointMode) {
     srcBadge.className = 'srcb';
-    srcBadge.textContent = `API en vivo (1981–${dataObj.latestDate}) · ${dataObj.n}`;
+    srcBadge.textContent = `Datos en vivo (1981–${dataObj.latestDate}) · ${dataObj.n}`;
   } else if (offlineMode) {
     srcBadge.className = 'srcb off';
     srcBadge.textContent = `Modo sin conexión (${dataObj.n})`;
@@ -814,14 +814,14 @@ async function selectExactPoint(lat, lon, label = '') {
   const ps = $('point-status');
   ps.style.display = 'block';
   ps.className = 'point-banner loading';
-  ps.innerHTML = '📡 Consultando 45 años de historia diaria (ERA5-Land) y pronóstico de 7 días en Open-Meteo…';
+  ps.innerHTML = '📡 Buscando 45 años de lluvia y el pronóstico de los próximos 7 días para este lugar…';
 
   try {
     const pt = await consultarPuntoExacto(lat, lon, label);
     curPointData = pt;
     markExactPoint(pt.lat, pt.lon, pt.n);
     ps.className = 'point-banner';
-    ps.innerHTML = `✅ <b>${pt.n}</b> listo · Datos reales hasta <b>${pt.latestDate}</b> + pronóstico 7 días indexado en VP-Tree.`;
+    ps.innerHTML = `✅ <b>${pt.n}</b> listo · Datos reales hasta <b>${pt.latestDate}</b> y pronóstico de los próximos 7 días.`;
     if (curYear === 2026) {
       curCut = Math.min(curCut, pt.rain_cur.length);
     }

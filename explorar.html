@@ -14,7 +14,7 @@
   <header class="pagehead">
     <div class="cont">
       <h1>Explora tu distrito o punto exacto</h1>
-      <p>Toca un distrito o activa <b>«📍 Tocar punto exacto»</b> sobre el mapa satelital para consultar tu zona con 45 años de lluvias reales, humedad del suelo y heladas meteorológicas (≤ 0 °C) a 7 días.</p>
+      <p>Toca un distrito o activa <b>«📍 Elegir un lugar exacto»</b> sobre el mapa satelital para ver cómo va la lluvia frente a 45 años reales, la humedad del suelo y las posibles heladas (0 °C o menos) de la semana.</p>
       <p>
         <button type="button" class="printbtn" onclick="window.print()">🖨️ Guardar ficha en PDF</button>
         <span id="src" class="srcb">Cargando datos de Puno…</span>
@@ -24,7 +24,7 @@
 
   <main>
     <section class="pan" id="pick">
-      <h2>1. Elige tu zona, campaña y fecha de corte</h2>
+      <h2>1. Elige tu zona y la fecha</h2>
       <div id="today-banner" class="today-box"></div>
       <div class="grid2">
         <div>
@@ -68,7 +68,7 @@
         <p id="conf-why" class="note"></p>
         <div id="rules" class="rules"></div>
         <div id="prob-wrap" style="margin-top:14px">
-          <h3>Probabilidad orientativa para los siguientes 2 meses</h3>
+          <h3>¿Cómo siguieron los próximos 2 meses en años parecidos?</h3>
           <div id="prob-bars" class="dist-grid"></div>
           <p id="prob-raw" class="note"></p>
           <p id="dry-summary" class="note"></p>
@@ -93,7 +93,7 @@
 
       <div class="chips" style="margin:0 0 6px">
         <button type="button" id="src-dist" class="grn on">🗺️ Ver por distrito</button>
-        <button type="button" id="src-point" class="grn">📍 Tocar punto exacto (API en vivo)</button>
+        <button type="button" id="src-point" class="grn">📍 Elegir un lugar exacto en el mapa</button>
         <button type="button" id="btn-gps" class="sec">📡 Usar mi GPS</button>
       </div>
       <div class="chips" style="margin:0 0 6px">
@@ -120,7 +120,7 @@
         <span style="--c:#3d342c">Distritos (109)</span>
         <span style="--c:var(--tq)">Lago Titicaca</span>
       </div>
-      <p class="note">Toca un distrito o activa <b>«📍 Tocar punto exacto»</b> y haz clic sobre cualquier lugar del mapa para consultar ese punto específico vía API.</p>
+      <p class="note">Toca un distrito o activa <b>«📍 Elegir un lugar exacto»</b> y haz clic sobre cualquier lugar del mapa para ver sus datos al instante.</p>
     </section>
 
     <section class="pan" id="chrt">
@@ -153,6 +153,6 @@
   </main>
 
   <script src="js/sitio.js?v=7"></script>
-  <script type="module" src="js/app.js?v=18"></script>
+  <script type="module" src="js/app.js?v=19"></script>
 </body>
 </html>
